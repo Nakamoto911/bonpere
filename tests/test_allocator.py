@@ -213,17 +213,48 @@ def test_inverse_vol_all_undefined_falls_back_to_ew(returns_panel, caplog):
     assert any("falling back to EW" in rec.message for rec in caplog.records)
 
 
-def test_inverse_vol_zero_vol_asset_hits_floor(returns_panel):
-    # A constant-return asset has σ = 0 → floored at 1e-6, so it dominates
-    # without producing inf/NaN and the weights still sum to 1.
+def test_inverse_vol_flat_asset_pinned_to_equal_weight_not_floor():
+    # A flat/stale asset (constant return -> sigma == 0 across the whole
+    # lookback) must be treated like an asset with insufficient observations
+    # -- pinned to the equal-weight fallback -- NOT floor-clipped to
+    # _MIN_VOL_FLOOR. Floor-clipping it would let it dominate the sleeve via
+    # 1/floor (previously >99% of the sleeve for a single flat asset among
+    # four liquid ones).
+    rng = np.random.default_rng(5)
+    n_days = 200
+    idx = pd.date_range("2020-01-01", periods=n_days, freq="B")
+    symbols = ["A", "B", "C", "D", "FLAT"]
+    vols = [0.010, 0.012, 0.008, 0.015]
+    data = {s: vols[i] * rng.standard_normal(n_days) for i, s in enumerate(symbols[:-1])}
+    data["FLAT"] = 0.0001  # constant across the whole lookback -> std 0
+    returns = pd.DataFrame(data, index=idx)
+    cfg = Config(allocator="inverse_vol", inverse_vol_lookback_days=90)
+    w = allocate(returns, symbols, cfg)
+    assert np.isfinite(w.values).all()
+    assert np.isclose(w.sum(), 1.0)
+    assert w["FLAT"] == pytest.approx(1 / 5)
+    assert w["FLAT"] < 0.9
+    assert (w > 0).all()
+
+
+def test_inverse_vol_tiny_nonzero_sigma_still_hits_floor(returns_panel):
+    # A sigma that's tiny but not "flat" (>= _FLAT_SIGMA_THRESHOLD, e.g. an
+    # asset that ticks by +/-1e-9 every day) is a legitimately small vol, not
+    # a zero-variance series -- it still gets the _MIN_VOL_FLOOR div-by-zero
+    # guard and participates in the 1/sigma mass (it is not pinned to EW).
     returns = returns_panel.copy()
-    returns["AGG"] = 0.0001  # constant → std 0
+    tiny = np.empty(len(returns))
+    tiny[::2] = 1e-9
+    tiny[1::2] = -1e-9
+    returns["AGG"] = tiny
     cfg = Config(allocator="inverse_vol", inverse_vol_lookback_days=90)
     w = allocate(returns, ["IVV", "AGG", "GLD"], cfg)
     assert np.isfinite(w.values).all()
     assert np.isclose(w.sum(), 1.0)
+    # Floored sigma (1e-6) is still far below IVV/GLD's real vol, so AGG
+    # dominates the sleeve -- this is the intended div-by-zero guard, not
+    # the EW pin.
     assert w["AGG"] > 0.99
-    assert (w > 0).all()
 
 
 # -----------------------------------------------------------------------------

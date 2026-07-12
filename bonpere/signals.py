@@ -30,6 +30,10 @@ Rule stack, applied in order per symbol:
 4. ``momentum_overlay`` — AND-mask (Antonacci absolute momentum): selected
    only if the asset's trailing ``momentum_lookback_days`` total return
    beats the risk-free series'. Warm-up (either return undefined) passes.
+5. NaN-price output mask — final invariant applied after the full stack:
+   ``selected`` is forced to False on any day the price itself is NaN,
+   even though the ADX/dwell state machines upstream may have (correctly,
+   by design) held their prior state through that day to bridge the gap.
 
 The stateful gates walk each symbol's days in a plain Python loop — at
 ~12 assets x ~5000 days that is trivially cheap, and explicit state is
@@ -150,6 +154,24 @@ def _momentum_pass(
 
 
 # -----------------------------------------------------------------------------
+# Stage 5 — NaN-price output mask (stateless, applied last)
+# -----------------------------------------------------------------------------
+def _mask_nan_price(sel: pd.Series, price: pd.Series) -> pd.Series:
+    """Force ``selected`` to False on any day the symbol's price is NaN.
+
+    Invariant: the emitted panel must never claim a position on a day
+    there is no price to trade at, so this AND-mask runs last, after the
+    raw/ADX/dwell/momentum stack. Bridging semantic: it only overrides
+    that day's own output — the ADX and dwell state machines upstream
+    still carry their held state THROUGH the gap unmodified (their inputs
+    are untouched by this mask), so a one-day data hiccup resumes the
+    prior state on the next priced day instead of forcing a flip-and-
+    flip-back (and the taxable sell+rebuy that would follow).
+    """
+    return sel & price.notna()
+
+
+# -----------------------------------------------------------------------------
 # Entry point
 # -----------------------------------------------------------------------------
 def apply_rule(
@@ -198,6 +220,7 @@ def apply_rule(
         sel = _dwell_filtered(sel, config.dwell_days)
         if momentum_ok is not None:
             sel = sel & momentum_ok[symbol]
+        sel = _mask_nan_price(sel, prices[symbol])
         out.append(
             pd.DataFrame(
                 {

@@ -5,6 +5,40 @@ history. Newest first. Same convention as xgb-hrp: keep entries short; link to
 the scripts/commits that produced them.
 
 ---
+## 2026-07-12 — Adversarial review fixes + pro-rata fills landed; corrected (artifact-free) headline numbers
+
+**Review** (4 sonnet dimensions, 2 adversarial refuters per finding): 9 raw findings,
+**3 confirmed** — (1) inverse_vol's 1e-6 floor let a flat/stale series grab 99.96% of the
+sleeve → zero-variance now pins to the EW fallback; (2) trades/yr + turnover missing from
+report headline (SPEC §3 metric) → added; (3) selected=True possible on NaN-price days under
+the stateful ADX/dwell gates (reproduced 117/300 trials; executor's tradeable filter blocked
+bad trades, but panel invariant now enforced by a final NaN mask — state still bridges 1-day
+gaps, zero re-entry churn). 6 plausible findings refuted (incl. all HRP-math claims).
+
+**Pro-rata fills** shipped as `fill_mode` config: `prorata` (default; order-independent,
+per xgb-hrp 9aed15b) / `sequential` (fidelity mode). **Fidelity gate re-verified EXACT under
+sequential after all fixes** (+4.03%/0.51/−26.85%/197.4%/34.55%/12.4). 181 tests green.
+Default rebalance_frequency flipped monthly→quarterly per the evidence grids.
+
+**Corrected headline (prorata; the sequential tables were flattered ~0.3–0.4pp by
+fill-order luck — same effect 9aed15b documented in xgb-hrp):**
+
+| Candidate (ew/quarterly/0.20/flip_only, ma200_adx@20) | CAGR | MDD | tr/yr | H1 | H2 |
+|---|---|---|---|---|---|
+| us_proxy_lean 2007→ | **+6.17%** | **−20.9%** | 12.3 | +4.80%/−18.6% | +7.66%/−20.9% |
+| eur_ucits_lean 2010→ | +5.26% | −18.1% | 11.6 | +4.23%/−18.1% | +6.33%/−12.6% |
+| (benchmarks gross) | 60/40 US 6.57%/−41.1% | EUR 7.98%/−20.1% | | | |
+
+(eur dwell5 variant: 5.61%/−17.65%/13.3 — still the best EUR row; keep dwell in the sweep.)
+
+**Known trade-off shipped with prorata: leg spray.** Scaling every buy leg partially fills
+ALL underweights (candidate tr/yr 9.4→12.3). The trades/yr acceptance (≤8) is now missed on
+leg count while quarterly = only 4 execution sittings/yr. **Top lever identified for next
+session: top-up policy** — min-fill notional (skip legs < ~1% NAV) or route residual cash to
+the cash leg (XEON/BIL yields, so no zero-yield drag), reclaiming both the trade count and
+some TC. All 8 tables regenerated: `cache/cmp_{pool}_{freq}.md`.
+
+---
 ## 2026-07-12 — First full evidence run: lean+quarterly+ADX@20 hits the mandate on the proxy pool; EUR window is honest about tax
 
 **Grids run** (ew / 0.20 band / flip_only, net PFU 31.4% + 5bps; benchmarks gross):

@@ -443,7 +443,7 @@ def test_report_header_has_signal_lines_and_no_retired_sections():
     md = report.render_markdown()
     assert "# Pipeline Report — pool=`us_proxy_lean`" in md
     assert "- Window: `2020-01-02` → `2020-12-31`" in md
-    assert "- Allocator: `ew` | rebalance `monthly` | drift `0.2` | policy `flip_only`" in md
+    assert "- Allocator: `ew` | rebalance `quarterly` | drift `0.2` | policy `flip_only`" in md
     assert (
         "- Signal rule: `ma200_adx` (adx_threshold=20.0, dwell_days=0, "
         "momentum_overlay=False)" in md

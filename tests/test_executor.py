@@ -386,10 +386,11 @@ def test_flip_only_trims_to_cap_not_to_target_unit():
     assert led.units["AAA"] == pytest.approx(6.0)  # trimmed to the 0.60 cap
 
 
-def test_cash_constrained_buys_never_overspend():
-    """Buys are capped at cash/(1+bps); the book never goes cash-negative and
-    the aggregate spend (gross + tc) never exceeds available cash."""
-    ex = _bare_executor(_cfg(transaction_cost_bps=5.0))
+def test_cash_constrained_buys_never_overspend_sequential():
+    """fill_mode='sequential' (pinned legacy path): buys are capped at
+    cash/(1+bps); the book never goes cash-negative and the aggregate spend
+    (gross + tc) never exceeds available cash."""
+    ex = _bare_executor(_cfg(transaction_cost_bps=5.0, fill_mode="sequential"))
     led = AVCOLedger()
     targets = pd.Series({"AAA": 0.5, "BBB": 0.5})
     prices_today = pd.Series({"AAA": 100.0, "BBB": 100.0, "BIL": 100.0})
@@ -411,10 +412,11 @@ def test_cash_constrained_buys_never_overspend():
     assert cash == pytest.approx(0.0, abs=1e-6)
 
 
-def test_cash_constrained_buys_fill_in_sorted_order():
-    """When cash covers only a fraction, fills follow sorted(symbol) order —
-    deterministic regardless of the targets' insertion order."""
-    ex = _bare_executor(_cfg(transaction_cost_bps=5.0))
+def test_cash_constrained_buys_fill_in_sorted_order_sequential():
+    """fill_mode='sequential' (pinned legacy path): when cash covers only a
+    fraction, fills follow sorted(symbol) order — deterministic regardless of
+    the targets' insertion order."""
+    ex = _bare_executor(_cfg(transaction_cost_bps=5.0, fill_mode="sequential"))
     prices_today = pd.Series({"AAA": 100.0, "BBB": 100.0, "BIL": 100.0})
 
     def run(target_dict: dict[str, float]):
@@ -433,6 +435,65 @@ def test_cash_constrained_buys_fill_in_sorted_order():
     assert rows1[0]["units"] == pytest.approx(10_000.0 / 1.0005 / 100.0)
     assert cash1 == pytest.approx(0.0, abs=1e-6)
     assert cash1 >= -1e-9
+
+
+def test_cash_constrained_buys_fill_pro_rata():
+    """fill_mode='prorata' (default): when planned buys exceed cash, every
+    leg scales by the same factor — no symbol is short-changed by its
+    position in the (sorted) fill order, and order-of-insertion doesn't
+    matter either."""
+    ex = _bare_executor(_cfg(transaction_cost_bps=5.0, fill_mode="prorata"))
+    prices_today = pd.Series({"AAA": 100.0, "BBB": 100.0, "BIL": 100.0})
+
+    def run(target_dict: dict[str, float]):
+        led = AVCOLedger()
+        return ex._trade_to_target(
+            pd.Series(target_dict), prices_today, led,
+            cash=10_000.0, portfolio_value=100_000.0, gate_drift=False,
+        )
+
+    cash1, rows1, _, _ = run({"AAA": 0.5, "BBB": 0.5})
+    cash2, rows2, _, _ = run({"BBB": 0.5, "AAA": 0.5})  # reversed insertion
+    # Order-independent: both legs fill regardless of target insertion order.
+    assert {r["symbol"] for r in rows1} == {"AAA", "BBB"}
+    assert cash1 == pytest.approx(cash2, abs=1e-9)
+    gross1 = {r["symbol"]: r["units"] * r["price"] for r in rows1}
+    gross2 = {r["symbol"]: r["units"] * r["price"] for r in rows2}
+    assert gross1 == pytest.approx(gross2, abs=1e-6)
+    # Both legs scaled by the same factor -> proportional to their equal
+    # (0.5:0.5) planned deltas.
+    assert gross1["AAA"] == pytest.approx(gross1["BBB"], rel=1e-9)
+    # Budget fully used (gross + tc == cash), never negative.
+    assert cash1 == pytest.approx(0.0, abs=1e-6)
+    assert cash1 >= -1e-9
+    total_tc = sum(r["tc"] for r in rows1)
+    assert sum(gross1.values()) + total_tc == pytest.approx(10_000.0, abs=1e-6)
+
+
+def test_cash_constrained_buys_fill_pro_rata_unequal_legs():
+    """Unequal planned buy deltas still scale by a single common factor —
+    the ratio between legs' filled notional matches the ratio of their
+    planned deltas (5:3:2 here), per xgb-hrp commit 9aed15b."""
+    prices = _deterministic_prices(n_days=10)
+    ex = _executor(
+        prices, _panel(prices, ["COLD", "FLAT", "HOT"]),
+        _cfg(transaction_cost_bps=0.0, fill_mode="prorata"),
+    )
+    led = AVCOLedger()
+    targets = pd.Series({"COLD": 0.5, "FLAT": 0.3, "HOT": 0.2})
+    prices_today = pd.Series({"COLD": 100.0, "FLAT": 50.0, "HOT": 200.0, "BIL": 100.0})
+    # cash covers only 30% of the desired buy value -> hard constraint.
+    cash_after, rows, total_tc, _ = ex._trade_to_target(
+        targets, prices_today, led, cash=300.0, portfolio_value=1000.0,
+        gate_drift=False,
+    )
+    gross = {r["symbol"]: r["units"] * r["price"] for r in rows}
+    assert set(gross) == {"COLD", "FLAT", "HOT"}
+    assert gross["COLD"] / gross["FLAT"] == pytest.approx(0.5 / 0.3, rel=1e-9)
+    assert gross["COLD"] / gross["HOT"] == pytest.approx(0.5 / 0.2, rel=1e-9)
+    assert cash_after == pytest.approx(0.0, abs=1e-6)
+    assert cash_after > -1e-9
+    assert sum(gross.values()) + total_tc == pytest.approx(300.0, abs=1e-6)
 
 
 # -----------------------------------------------------------------------------

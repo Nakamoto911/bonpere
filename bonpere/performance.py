@@ -273,7 +273,7 @@ class PerformanceReport:
         lines.append("")
 
         # Headline metrics table (strategy + benchmarks side-by-side).
-        cols = ["sharpe", "sortino", "cagr", "ann_vol", "mdd", "calmar", "hit_rate", "tc_drag", "tax_drag"]
+        cols = ["sharpe", "sortino", "cagr", "ann_vol", "mdd", "calmar", "hit_rate", "tc_drag", "tax_drag", "trades_per_year", "turnover_annual"]
         rows = [("Strategy", self.strategy_metrics)]
         for name, m in self.benchmark_metrics.items():
             rows.append((name, m))
@@ -285,7 +285,7 @@ class PerformanceReport:
             row_vals = []
             for c in cols:
                 v = m.get(c, 0.0)
-                if c in ("cagr", "ann_vol", "mdd", "hit_rate", "tc_drag", "tax_drag"):
+                if c in ("cagr", "ann_vol", "mdd", "hit_rate", "tc_drag", "tax_drag", "turnover_annual"):
                     row_vals.append(f"{v:+.2%}")
                 else:
                     row_vals.append(f"{v:+.2f}")

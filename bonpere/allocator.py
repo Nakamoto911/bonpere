@@ -31,6 +31,9 @@ from bonpere.config import Config
 logger = logging.getLogger(__name__)
 
 _MIN_VOL_FLOOR = 1e-6
+# Below this, σ is treated as "no variance signal" (flat/stale series) rather
+# than a legitimately small vol — see _inverse_vol.
+_FLAT_SIGMA_THRESHOLD = 1e-10
 
 
 # -----------------------------------------------------------------------------
@@ -54,6 +57,15 @@ def _inverse_vol(
     with undefined σ get the equal weight this call would otherwise assign
     (1/N); the defined assets share the remaining mass ∝ 1/σ. If no asset has
     a defined σ, the whole call falls back to EW.
+
+    A genuinely zero/near-zero σ (< ``_FLAT_SIGMA_THRESHOLD`` — a flat or
+    stale series across the whole lookback) carries no usable variance
+    signal, same as an asset with too few observations, so it is also
+    treated as undefined and pinned to the equal-weight fallback rather than
+    floor-clipped to ``_MIN_VOL_FLOOR``: floor-clipping it would let it
+    dominate the sleeve via 1/floor, since a real asset's σ sits orders of
+    magnitude above the floor. ``_MIN_VOL_FLOOR`` remains only as a
+    div-by-zero guard for legitimately small (but non-flat) σ.
     """
     if not selected:
         return pd.Series(dtype=float)
@@ -62,6 +74,9 @@ def _inverse_vol(
     window = returns.iloc[-lookback:][selected]
     # σ per asset, undefined (NaN) where the asset has too few observations.
     sigma = window.std(ddof=1).where(window.count() >= min_periods)
+    # Also undefine flat/stale series (σ ≈ 0) before applying the floor, so
+    # they get the EW pin below instead of dominating via 1/floor.
+    sigma = sigma.where(sigma.abs() >= _FLAT_SIGMA_THRESHOLD)
     sigma = sigma.clip(lower=_MIN_VOL_FLOOR)
     defined = sigma.notna()
     if not defined.any():
@@ -73,7 +88,8 @@ def _inverse_vol(
     n_undefined = len(selected) - int(defined.sum())
     if n_undefined:
         logger.warning(
-            "inverse_vol: %d asset(s) lack %d obs — pinning them to equal weight: %s",
+            "inverse_vol: %d asset(s) lack %d obs or have flat/near-zero σ — "
+            "pinning them to equal weight: %s",
             n_undefined, min_periods, sorted(sigma.index[~defined]),
         )
     ew_weight = 1.0 / len(selected)

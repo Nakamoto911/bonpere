@@ -7,8 +7,9 @@ probability monitor whipsaws and only adds tax realizations).
 
 All tax/execution defaults are carried over unchanged from xgb-hrp so
 results stay comparable across the two projects; signal defaults encode
-the "bon père de famille" mandate (monthly cadence, flip_only execution,
-wide drift band).
+the "bon père de famille" mandate (quarterly cadence, flip_only execution,
+wide drift band — per the MEMORY.md evidence grids: monthly ~doubles trades
+and tax drag for ≤ +0.4pp CAGR).
 """
 from __future__ import annotations
 
@@ -92,7 +93,7 @@ class Config(BaseModel):
     # ---- Execution (layer 3) — carried over verbatim from xgb-hrp -------------
     rebalance_frequency: Literal[
         "daily", "weekly", "monthly", "quarterly", "semi-annually", "yearly"
-    ] = "monthly"
+    ] = "quarterly"
     drift_threshold: float = Field(default=0.20, ge=0.0, lt=1.0)
     # drift_band: the band is a *trigger* — any asset with |w_target - w_current|
     # >= drift_threshold is traded all the way back to target (realizes gains
@@ -100,6 +101,17 @@ class Config(BaseModel):
     # on selection flips (always full exit) or to trim an overweight back to
     # target + band (band as *cap*); buys are never band-gated.
     execution_policy: Literal["drift_band", "flip_only"] = "flip_only"
+    fill_mode: Literal["prorata", "sequential"] = Field(
+        default="prorata",
+        description=(
+            "Cash-constrained buy fills when planned buys exceed available cash. "
+            "sequential = xgb-hrp-fidelity behavior (fills in sorted-symbol order; "
+            "fill order decides who gets short-changed when cash is tight). "
+            "prorata = order-independent scaling: every buy leg is scaled by the "
+            "same cash/total factor, removing the >1pp fill-order artifact xgb-hrp "
+            "documented."
+        ),
+    )
     transaction_cost_bps: float = Field(default=5.0, ge=0.0)
     # Statutory PFU is 30.0% (12.8 IR + 17.2 PS); 31.4% carries over xgb-hrp's
     # modeling choice (approximates the CEHR surtax) so results stay comparable.

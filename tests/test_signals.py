@@ -363,6 +363,88 @@ def test_momentum_overlay_only_ever_deselects(random_walk_panel):
 
 
 # -----------------------------------------------------------------------------
+# NaN-price output invariant across the STATEFUL gates (ADX gate, dwell)
+# -----------------------------------------------------------------------------
+# Adversarial review found the stateful gates (ADX gate, dwell) can hold their
+# prior True state THROUGH a NaN-price day (that's correct, bon-pere bridging
+# behavior — see _mask_nan_price's docstring) but were emitting that held True
+# straight into the panel on the NaN day itself. These pin the fix: the panel
+# must show False on every NaN-price day, and the day right after a one-day
+# gap must resume the pre-gap state directly (no extra flip, no re-entry).
+def test_adx_gate_interior_nan_never_selected_and_resumes_without_churn():
+    """A single interior NaN under ``ma200_adx`` never selects that day, and
+    every other day is byte-identical to the same series with no gap at all —
+    i.e. the held state bridges the gap with zero extra churn."""
+    i = np.arange(50)
+    vals = (100.0 + 0.05 * i + 1.2 * np.sin(i * 1.3)).tolist()
+    idx = pd.date_range("2021-01-04", periods=50, freq="B")
+    cfg = _cfg(
+        signal_rule="ma200_adx", ma_window=35, adx_window=14, adx_threshold=20.0
+    )
+    prices_full = pd.DataFrame({"A": vals}, index=idx)
+    # Precondition: ADX at the gap day is a genuine defined value (held
+    # forward across the gap by Wilder smoothing) below the threshold, so
+    # the gate actually blocks the disagreement rather than passing on NaN.
+    assert 0.0 < float(adx(prices_full, window=14)["A"].iloc[30]) < 20.0
+
+    vals_gap = list(vals)
+    vals_gap[30] = float("nan")
+    prices_gap = pd.DataFrame({"A": vals_gap}, index=idx)
+
+    base = _by_symbol(apply_rule(prices_full, cfg))["A"]
+    gapped = _by_symbol(apply_rule(prices_gap, cfg))["A"]
+    assert gapped[30] is False
+    assert base[30] is True  # confirms this is the bug the mask fixes, not a coincidence
+    assert gapped[:30] == base[:30]
+    assert gapped[31:] == base[31:]  # no re-entry churn: rest is untouched
+
+
+def test_dwell_interior_nan_never_selected_and_resumes_without_churn():
+    """Same invariant under ``ma200`` + ``dwell_days=5``: the single NaN day
+    can't accumulate the dwell run needed to flip, so dwell holds True
+    through the gap — but the emitted row on the gap day must still be
+    False, and the day after must resume True directly."""
+    idx = pd.date_range("2021-01-04", periods=13, freq="B")
+    vals = [100.0 + j for j in range(13)]
+    cfg = _cfg(ma_window=2, dwell_days=5)
+
+    base = _by_symbol(apply_rule(_wide({"A": vals}), cfg))["A"]
+    vals_gap = list(vals)
+    vals_gap[5] = float("nan")
+    gapped = _by_symbol(apply_rule(pd.DataFrame({"A": vals_gap}, index=idx), cfg))["A"]
+
+    assert gapped[5] is False
+    assert base[5] is True
+    assert gapped[:5] == base[:5]
+    assert gapped[6:] == base[6:]  # no re-entry churn
+
+
+def test_adx_gate_pre_listing_nan_never_selected():
+    """Leading (pre-listing) NaN days under ``ma200_adx`` are never selected;
+    ADX stays undefined through the short warm-up here so the gate simply
+    tracks the raw ma200 warm-up convention (bull) once trading starts."""
+    idx = pd.date_range("2021-01-04", periods=20, freq="B")
+    vals = [float("nan")] * 3 + [100.0 + j for j in range(17)]
+    cfg = _cfg(
+        signal_rule="ma200_adx", ma_window=2, adx_window=14, adx_threshold=20.0
+    )
+    panel = apply_rule(pd.DataFrame({"A": vals}, index=idx), cfg)
+    assert _by_symbol(panel)["A"] == [False] * 3 + [True] * 17
+
+
+def test_dwell_pre_listing_nan_never_selected():
+    """Leading (pre-listing) NaN days under ``dwell_days=5`` are never
+    selected; the post-listing entry itself is delayed by the dwell run
+    (ordinary dwell semantics, not the invariant under test here)."""
+    idx = pd.date_range("2021-01-04", periods=15, freq="B")
+    vals = [float("nan")] * 3 + [100.0 + j for j in range(12)]
+    cfg = _cfg(ma_window=2, dwell_days=5)
+    panel = apply_rule(pd.DataFrame({"A": vals}, index=idx), cfg)
+    # Listed at day 3; dwell needs 5 more consecutive bull days -> day 8.
+    assert _by_symbol(panel)["A"] == [False] * 8 + [True] * 7
+
+
+# -----------------------------------------------------------------------------
 # Indicators (adapted from xgb-hrp tests/test_indicators.py)
 # -----------------------------------------------------------------------------
 def test_sma_bear_signal_rising_bull_falling_bear_after_warmup():
