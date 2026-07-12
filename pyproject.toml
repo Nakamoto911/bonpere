@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bonpere"
+version = "0.1.0"
+description = "Bon pere de famille: tax-first multi-asset trend system (MA200+ADX, XEON cash leg) for a French CTO investor"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{name = "Paul", email = "pvivant@gmail.com"}]
+
+dependencies = [
+    "numpy>=2.0,<3",
+    "pandas>=2.3,<3",
+    "scipy>=1.13,<2",
+    "yfinance>=0.2.40",
+    "pydantic>=2.7",
+    "pyarrow>=17",
+    "tabulate>=0.9",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "pytest-xdist>=3",
+    "ruff>=0.6",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["bonpere*"]
+exclude = ["tests*", "cache*", "docs*", "scripts*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = "-ra --strict-markers"
