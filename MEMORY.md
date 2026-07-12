@@ -5,6 +5,41 @@ history. Newest first. Same convention as xgb-hrp: keep entries short; link to
 the scripts/commits that produced them.
 
 ---
+## 2026-07-12 — First full evidence run: lean+quarterly+ADX@20 hits the mandate on the proxy pool; EUR window is honest about tax
+
+**Grids run** (ew / 0.20 band / flip_only, net PFU 31.4% + 5bps; benchmarks gross):
+pool {us_proxy, us_proxy_lean} × freq {monthly, quarterly} 2007→2026;
+{eur_ucits, eur_ucits_lean} × {monthly, quarterly} 2010→2026.
+Tables: `cache/cmp_*.md`. Variants: ma200, ma200_adx@{20,25}, +dwell5, +momentum.
+
+**Production candidate: us_proxy_lean / quarterly / ma200_adx@20 —
++6.56% net CAGR / −21.1% MDD / 9.4 tr-yr / Sharpe 0.74** vs 60/40 gross
+6.57% / −41.1%. Mandate effectively hit on the evidence universe (CAGR parity
+net-of-tax at half the drawdown; trades near the ≤8 target).
+
+Reads:
+1. **Lean (7 sleeves) ≫ broad (12)**: +1.3pp CAGR, −30% trades. Sleeve count is
+   the dominant trade-count lever, as designed.
+2. **ADX@20 earns its keep at quarterly-lean** (−5.2pp MDD, fewer trades);
+   **ADX@25 blocks crash exits** (MDD −29.7% on broad-monthly) — threshold is
+   asymmetric-risk; consider entries-only gating as a future variant.
+3. **Momentum overlay rejected**: worse in all 6 tables (sits out recoveries).
+4. **Monthly cadence rejected**: ~2× trades, tax drag up to 95%, ≤ +0.4pp CAGR.
+5. **dwell5 helps on EUR consistently** (+0.1–0.6pp, shallower MDD), mixed on
+   US — keep as sweep axis, not default.
+6. **EUR live window (2010+, no GFC) is honest**: lean/quarterly/ADX@20 =
+   5.45% net / −18.5% / 8.8 tr-yr vs synthetic 60/40 gross 7.98% / −20.1%
+   (Sharpe 1.17 era). Gross-of-tax the strategy is ~7.2–7.5% — the gap IS the
+   tax; B&H defers it, trend realizes it. The strategy's compensation (crash
+   protection) never got tested in this window — the 2008 evidence lives in
+   the proxy pool only. Say this in every EUR report.
+7. **Subperiod robustness passes** both candidates: us_lean H1 +4.73%/−18.9%
+   (GFC era; 60/40 was −41%), H2 +8.53%/−21.1%; eur_lean H1 +4.11%/−18.5%,
+   H2 +6.87%/−13.0%.
+8. **Allocator axis re-confirms EW**: iv 5.63% / hrp 4.69% vs ew 6.56%; the
+   low-vol variants only buy 1–2pp of MDD. EW stays default.
+
+---
 ## 2026-07-12 — Port fidelity gate PASSED exact (both policies); two xgb-hrp flaws discovered en route
 
 **Gate.** bonpere executor fed xgb-hrp's exact ma200 selection panel, identical price
