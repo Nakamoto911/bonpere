@@ -62,7 +62,7 @@ _EUR_NAMES = {
     "EUNM.DE": "Emerging Markets Equity",
     "EUNH.DE": "EUR Govt Bonds (all mat.)",
     "IBCL.DE": "EUR Govt Bonds 15-30y",
-    "IBCQ.DE": "EUR IG Corporate Bonds",
+    "IBCS.DE": "EUR IG Corporate Bonds",
     "4GLD.DE": "Gold (Xetra-Gold ETC)",
     "IQQP.DE": "European Property",
     "EXXY.DE": "Broad Commodities",
@@ -92,8 +92,10 @@ POOLS: dict[str, PoolSpec] = {
     ),
     # ---- Live universes (EUR UCITS + XEON) -----------------------------------
     "eur_ucits": PoolSpec(
+        # Yahoo-verified 2026-07-12: all EUR-quoted; first dates 2008-01 (EXSA,
+        # EXXY, IBCS) to 2010-05 (SXR8); XEON.DE cash leg from 2008-01.
         tickers=("EUNL.DE", "SXR8.DE", "EXSA.DE", "EUNM.DE", "EUNH.DE",
-                 "IBCL.DE", "IBCQ.DE", "4GLD.DE", "IQQP.DE", "EXXY.DE"),
+                 "IBCL.DE", "IBCS.DE", "4GLD.DE", "IQQP.DE", "EXXY.DE"),
         names=_EUR_NAMES,
         risk_free="XEON.DE",
         benchmark_bh="EUNL.DE",
@@ -102,7 +104,7 @@ POOLS: dict[str, PoolSpec] = {
         start_date="2010-01-01",
     ),
     "eur_ucits_lean": PoolSpec(
-        tickers=("EUNL.DE", "EUNM.DE", "EUNH.DE", "IBCQ.DE", "4GLD.DE", "IQQP.DE"),
+        tickers=("EUNL.DE", "EUNM.DE", "EUNH.DE", "IBCS.DE", "4GLD.DE", "IQQP.DE"),
         names=_EUR_NAMES,
         risk_free="XEON.DE",
         benchmark_bh="EUNL.DE",
