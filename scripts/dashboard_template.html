@@ -1,0 +1,1712 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bonpere — trend dashboard</title>
+<style>
+  :root {
+    --c-surface: #fcfcfb;
+    --c-page: #f9f9f7;
+    --c-ink: #0b0b0b;
+    --c-ink-secondary: #52514e;
+    --c-ink-muted: #898781;
+    --c-gridline: #e1e0d9;
+    --c-baseline: #c3c2b7;
+    --c-border: rgba(11,11,11,0.10);
+    --c-good: #006300;
+
+    --c-strategy: #2a78d6;
+    --c-bh: #1baf7a;
+    --c-s6040: #eda100;
+
+    --c-cash: #c3c2b7;
+    --c-cash-residual: #8f8d84;
+
+    --c-sleeve-1: #2a78d6;
+    --c-sleeve-2: #1baf7a;
+    --c-sleeve-3: #eda100;
+    --c-sleeve-4: #008300;
+    --c-sleeve-5: #4a3aa7;
+    --c-sleeve-6: #e34948;
+    --c-sleeve-7: #e87ba4;
+    --c-sleeve-8: #eb6834;
+    --c-other: #a6a498;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --c-surface: #1a1a19;
+      --c-page: #0d0d0d;
+      --c-ink: #ffffff;
+      --c-ink-secondary: #c3c2b7;
+      --c-ink-muted: #898781;
+      --c-gridline: #2c2c2a;
+      --c-baseline: #383835;
+      --c-border: rgba(255,255,255,0.10);
+      --c-good: #0ca30c;
+
+      --c-strategy: #3987e5;
+      --c-bh: #199e70;
+      --c-s6040: #c98500;
+
+      --c-cash: #52514e;
+      --c-cash-residual: #726f68;
+
+      --c-sleeve-1: #3987e5;
+      --c-sleeve-2: #199e70;
+      --c-sleeve-3: #c98500;
+      --c-sleeve-4: #008300;
+      --c-sleeve-5: #9085e9;
+      --c-sleeve-6: #e66767;
+      --c-sleeve-7: #d55181;
+      --c-sleeve-8: #d95926;
+      --c-other: #4a4a46;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--c-page);
+    color: var(--c-ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .num, table td.num, table th.num { font-variant-numeric: tabular-nums; }
+  #app { max-width: 1180px; margin: 0 auto; padding: 28px 20px 64px; }
+
+  header.top { padding: 4px 0 18px; }
+  header.top h1 { font-size: 21px; font-weight: 600; margin: 0 0 4px; letter-spacing: -0.01em; }
+  header.top .sub { color: var(--c-ink-secondary); font-size: 13px; }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    border: 1px solid var(--c-border); border-radius: 999px;
+    padding: 3px 10px; font-size: 12px; color: var(--c-ink-secondary);
+    background: var(--c-surface);
+  }
+
+  .filter-row {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 16px;
+    padding: 12px 14px; margin: 18px 0 14px;
+    border: 1px solid var(--c-border); border-radius: 10px;
+    background: var(--c-surface);
+  }
+  .filter-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .filter-label { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--c-ink-muted); margin-right: 4px; }
+  .seg-btn {
+    border: 1px solid var(--c-border); background: transparent; color: var(--c-ink-secondary);
+    border-radius: 7px; padding: 5px 10px; font-size: 12.5px; cursor: pointer;
+    font-family: inherit;
+  }
+  .seg-btn:hover { color: var(--c-ink); }
+  .seg-btn.active { background: var(--c-strategy); border-color: var(--c-strategy); color: #fff; }
+  .seg-btn:focus-visible { outline: 2px solid var(--c-strategy); outline-offset: 1px; }
+
+  .banner {
+    border: 1px solid var(--c-border); border-radius: 10px;
+    padding: 10px 14px; margin-bottom: 18px;
+    color: var(--c-ink-secondary); font-size: 12.5px;
+    background: var(--c-surface);
+  }
+  .banner ul { margin: 4px 0 0; padding-left: 18px; }
+  .banner li { margin: 2px 0; }
+
+  .tile-row {
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 900px) { .tile-row { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 560px) { .tile-row { grid-template-columns: repeat(2, 1fr); } }
+  .tile {
+    border: 1px solid var(--c-border); border-radius: 10px; background: var(--c-surface);
+    padding: 12px 13px;
+  }
+  .tile .tl { font-size: 11px; color: var(--c-ink-muted); text-transform: uppercase; letter-spacing: .03em; }
+  .tile .tv { font-size: 20px; font-weight: 600; margin-top: 4px; font-variant-numeric: proportional-nums; }
+  .tile .td { font-size: 11.5px; margin-top: 3px; color: var(--c-ink-secondary); }
+  .tile .td.up { color: var(--c-good); }
+  .tile .td.down { color: var(--c-ink-secondary); }
+
+  .card {
+    border: 1px solid var(--c-border); border-radius: 12px; background: var(--c-surface);
+    padding: 16px 18px 18px; margin-bottom: 16px; position: relative;
+  }
+  .card-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
+  .card-title { font-size: 14.5px; font-weight: 600; }
+  .card-subtitle { font-size: 12px; color: var(--c-ink-muted); margin-bottom: 10px; }
+  .card-tools { display: flex; gap: 6px; align-items: center; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--c-ink-secondary); margin: 8px 0 2px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .legend-swatch { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+  .legend-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+  .chart-wrap { position: relative; width: 100%; }
+  svg.chart-svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .crosshair-line { stroke: var(--c-ink-muted); stroke-width: 1; pointer-events: none; opacity: 0; }
+  .hover-capture { fill: transparent; }
+
+  .tooltip {
+    position: fixed; z-index: 50; pointer-events: none;
+    background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 8px;
+    padding: 7px 10px; font-size: 12px; box-shadow: 0 4px 18px rgba(0,0,0,0.14);
+    display: none; min-width: 120px;
+  }
+  .tooltip .tt-title { font-weight: 600; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+  .tooltip .tt-row { display: flex; align-items: center; gap: 6px; margin: 2px 0; white-space: nowrap; }
+  .tooltip .tt-key { width: 10px; height: 2px; flex: none; }
+  .tooltip .tt-val { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tooltip .tt-name { color: var(--c-ink-secondary); }
+
+  table.dtable { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.dtable th, table.dtable td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--c-gridline); white-space: nowrap; }
+  table.dtable th:first-child, table.dtable td:first-child { text-align: left; }
+  table.dtable thead th { color: var(--c-ink-muted); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: .02em; }
+  table.dtable tbody tr:last-child td { border-bottom: none; }
+  .table-scroll { overflow-x: auto; }
+  .em-dash { color: var(--c-ink-muted); }
+  .pos { color: var(--c-good); }
+  .sub-block { margin-bottom: 16px; }
+  .sub-block:last-child { margin-bottom: 0; }
+  .sub-block h4 { font-size: 12.5px; font-weight: 600; margin: 0 0 6px; }
+
+  .ribbon-row { display: grid; grid-template-columns: 190px 1fr; align-items: center; gap: 10px; padding: 5px 0; }
+  .ribbon-label { font-size: 12px; color: var(--c-ink-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ribbon-label b { color: var(--c-ink); font-weight: 600; }
+  .ribbon-track { position: relative; height: 14px; background: var(--c-page); border-radius: 4px; border: 1px solid var(--c-gridline); }
+  .ribbon-seg { position: absolute; top: 0; bottom: 0; background: var(--c-strategy); opacity: .6; border-radius: 2px; cursor: pointer; }
+  .ribbon-seg:hover { opacity: .85; }
+
+  .trades-filter-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  select.dsel {
+    font-family: inherit; font-size: 12.5px; color: var(--c-ink); background: var(--c-surface);
+    border: 1px solid var(--c-border); border-radius: 6px; padding: 4px 7px;
+  }
+  .btn {
+    font-family: inherit; font-size: 12px; border: 1px solid var(--c-border); background: transparent;
+    color: var(--c-ink-secondary); border-radius: 7px; padding: 5px 10px; cursor: pointer;
+  }
+  .btn:hover { color: var(--c-ink); }
+  .muted-note { font-size: 11.5px; color: var(--c-ink-muted); margin-top: 8px; }
+
+  footer.foot { margin-top: 22px; color: var(--c-ink-muted); font-size: 11.5px; }
+  details.cfg summary { cursor: pointer; color: var(--c-ink-secondary); font-size: 12.5px; margin-bottom: 8px; }
+  details.cfg pre {
+    background: var(--c-page); border: 1px solid var(--c-border); border-radius: 8px;
+    padding: 10px 12px; font-size: 11.5px; overflow-x: auto;
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <header class="top">
+    <h1>bonpere — trend dashboard</h1>
+    <div class="sub" id="hdr-sub">Generated —</div>
+    <div class="chip-row" id="cfg-chips"></div>
+  </header>
+
+  <div class="filter-row">
+    <div class="filter-group" id="pool-switcher"></div>
+    <div class="filter-group" id="range-presets"></div>
+  </div>
+
+  <div class="banner" id="caveat-banner"></div>
+
+  <div class="tile-row" id="tile-row"></div>
+
+  <div class="card" id="equity-card">
+    <div class="card-head">
+      <div>
+        <div class="card-title" id="equity-title">Equity curve</div>
+        <div class="card-subtitle" id="equity-subtitle"></div>
+      </div>
+      <div class="card-tools">
+        <button class="seg-btn" id="log-toggle" type="button" aria-pressed="false">Log scale</button>
+      </div>
+    </div>
+    <div class="chart-wrap"><svg class="chart-svg" id="equity-svg"></svg></div>
+    <div class="legend" id="equity-legend"></div>
+  </div>
+
+  <div class="card" id="drawdown-card">
+    <div class="card-head">
+      <div>
+        <div class="card-title">Drawdown</div>
+        <div class="card-subtitle" id="drawdown-subtitle">nav / running max − 1, per series</div>
+      </div>
+    </div>
+    <div class="chart-wrap"><svg class="chart-svg" id="drawdown-svg"></svg></div>
+    <div class="legend" id="drawdown-legend"></div>
+  </div>
+
+  <div class="card" id="exposure-card">
+    <div class="card-head">
+      <div>
+        <div class="card-title">Exposure</div>
+        <div class="card-subtitle" id="exposure-subtitle">weekly sampled weights by sleeve, incl. cash leg</div>
+      </div>
+    </div>
+    <div class="chart-wrap"><svg class="chart-svg" id="exposure-svg"></svg></div>
+    <div class="legend" id="exposure-legend"></div>
+  </div>
+
+  <div class="card" id="ribbon-card">
+    <div class="card-head">
+      <div>
+        <div class="card-title">Signal ribbon</div>
+        <div class="card-subtitle">daily signal; trades happen only at scheduled rebalances (flip_only)</div>
+      </div>
+    </div>
+    <div id="ribbon-body"></div>
+  </div>
+
+  <div class="card" id="yearly-card">
+    <div class="card-head">
+      <div>
+        <div class="card-title">Yearly returns</div>
+        <div class="card-subtitle" id="yearly-subtitle">calendar-year returns from year-end NAV — full period</div>
+      </div>
+    </div>
+    <div class="chart-wrap"><svg class="chart-svg" id="yearly-svg"></svg></div>
+    <div class="legend" id="yearly-legend"></div>
+  </div>
+
+  <div class="card" id="metrics-card">
+    <div class="card-head">
+      <div>
+        <div class="card-title">Metrics</div>
+        <div class="card-subtitle">full period</div>
+      </div>
+    </div>
+    <div class="table-scroll"><table class="dtable" id="metrics-table"></table></div>
+  </div>
+
+  <div class="card" id="subperiod-card">
+    <div class="card-head">
+      <div>
+        <div class="card-title">Sub-periods</div>
+        <div class="card-subtitle">full period; windows outside the backtest range are absent</div>
+      </div>
+    </div>
+    <div id="subperiod-body"></div>
+  </div>
+
+  <div class="card" id="tax-card">
+    <div class="card-head">
+      <div>
+        <div class="card-title" id="tax-title">Tax</div>
+        <div class="card-subtitle">full period</div>
+      </div>
+    </div>
+    <div class="table-scroll"><table class="dtable" id="tax-table"></table></div>
+    <div class="chart-wrap" style="margin-top:12px;"><svg class="chart-svg" id="tax-svg"></svg></div>
+  </div>
+
+  <div class="card" id="trades-card">
+    <div class="card-head">
+      <div>
+        <div class="card-title">Trades</div>
+        <div class="card-subtitle" id="trades-subtitle">full period</div>
+      </div>
+    </div>
+    <div class="trades-filter-row">
+      <label class="filter-label" for="trade-symbol-filter">Symbol</label>
+      <select class="dsel" id="trade-symbol-filter"></select>
+      <label class="filter-label" for="trade-side-filter">Side</label>
+      <select class="dsel" id="trade-side-filter">
+        <option value="">All</option>
+        <option value="buy">Buy</option>
+        <option value="sell">Sell</option>
+      </select>
+      <span class="muted-note" id="trades-summary"></span>
+    </div>
+    <div class="table-scroll"><table class="dtable" id="trades-table"></table></div>
+    <button class="btn" id="trades-toggle" type="button" style="margin-top:10px;"></button>
+  </div>
+
+  <footer class="foot">
+    <details class="cfg">
+      <summary>Full config (JSON)</summary>
+      <pre id="config-json"></pre>
+    </details>
+    <div>Research backtest — not investment advice. Generated offline from cached Yahoo Finance data (Adjusted Close).</div>
+  </footer>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script id="dashboard-data" type="application/json">__PAYLOAD_JSON__</script>
+<script>
+(function () {
+  "use strict";
+
+  // ---------------------------------------------------------------------
+  // Payload
+  // ---------------------------------------------------------------------
+  var PAYLOAD = JSON.parse(document.getElementById("dashboard-data").textContent);
+
+  var SLEEVE_COLOR_VARS = [
+    "--c-sleeve-1", "--c-sleeve-2", "--c-sleeve-3", "--c-sleeve-4",
+    "--c-sleeve-5", "--c-sleeve-6", "--c-sleeve-7", "--c-sleeve-8"
+  ];
+
+  function cssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  // ---------------------------------------------------------------------
+  // Formatting helpers
+  // ---------------------------------------------------------------------
+  var fmt = {
+    pct: function (v, decimals, sign) {
+      if (v === null || v === undefined || !isFinite(v)) return "—";
+      decimals = decimals === undefined ? 2 : decimals;
+      var s = (v * 100).toFixed(decimals) + "%";
+      if (sign && v > 0) s = "+" + s;
+      else if (sign === undefined && v > 0) s = "+" + s;
+      return s;
+    },
+    pctPlain: function (v, decimals) {
+      if (v === null || v === undefined || !isFinite(v)) return "—";
+      decimals = decimals === undefined ? 2 : decimals;
+      return (v * 100).toFixed(decimals) + "%";
+    },
+    ppDelta: function (v, decimals) {
+      if (v === null || v === undefined || !isFinite(v)) return "—";
+      decimals = decimals === undefined ? 2 : decimals;
+      var s = Math.abs(v * 100).toFixed(decimals) + "pp";
+      return (v >= 0 ? "+" : "−") + s;
+    },
+    usd: function (v, decimals) {
+      if (v === null || v === undefined || !isFinite(v)) return "—";
+      decimals = decimals === undefined ? 0 : decimals;
+      var neg = v < 0;
+      var s = Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+      return (neg ? "−$" : "$") + s;
+    },
+    num: function (v, decimals) {
+      if (v === null || v === undefined || !isFinite(v)) return "—";
+      decimals = decimals === undefined ? 2 : decimals;
+      return Number(v).toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    },
+    int: function (v) {
+      if (v === null || v === undefined || !isFinite(v)) return "—";
+      return Math.round(v).toLocaleString("en-US");
+    },
+    monthYear: function (iso) {
+      var months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+      var parts = iso.split("-");
+      var y = parts[0], m = parseInt(parts[1], 10);
+      return months[m - 1] + " " + y;
+    },
+    year: function (iso) { return iso.split("-")[0]; }
+  };
+
+  function parseISO(iso) { return new Date(iso + "T00:00:00"); }
+
+  // ---------------------------------------------------------------------
+  // State
+  // ---------------------------------------------------------------------
+  var state = {
+    pool: PAYLOAD.default_pool,
+    rangeKey: "Full",
+    logScale: false,
+    tradeSymbol: "",
+    tradeSide: "",
+    tradesShowAll: false
+  };
+
+  function poolData() { return PAYLOAD.pools[state.pool]; }
+
+  // ---------------------------------------------------------------------
+  // Date-range presets
+  // ---------------------------------------------------------------------
+  var RANGE_PRESETS = [
+    { key: "Full", label: "Full" },
+    { key: "10Y", label: "10Y", years: 10 },
+    { key: "5Y", label: "5Y", years: 5 },
+    { key: "3Y", label: "3Y", years: 3 },
+    { key: "1Y", label: "1Y", years: 1 },
+    { key: "GFC", label: "GFC 2007–2009", start: "2007-01-01", end: "2009-12-31" },
+    { key: "COVID", label: "COVID 2020", start: "2020-01-01", end: "2020-12-31" }
+  ];
+
+  function rangeAvailable(dates, preset) {
+    if (preset.key === "Full") return true;
+    var first = dates[0], last = dates[dates.length - 1];
+    if (preset.years) return true; // relative presets always shown; clip naturally
+    return preset.start <= last && preset.end >= first;
+  }
+
+  // Pure string/arithmetic year subtraction on an ISO date — never construct
+  // a local-midnight Date and call toISOString() for this, since that shifts
+  // the boundary by a day for viewers ahead of UTC (verified: 1Y preset gave
+  // 2025-07-09 instead of 2025-07-10 in Europe/Paris).
+  function subtractYearsISO(iso, years) {
+    var parts = iso.split("-");
+    var y = parseInt(parts[0], 10) - years;
+    var m = parts[1], d = parts[2];
+    if (m === "02" && d === "29") {
+      var isLeap = (y % 4 === 0 && y % 100 !== 0) || (y % 400 === 0);
+      if (!isLeap) d = "28";
+    }
+    return y + "-" + m + "-" + d;
+  }
+
+  function computeRangeBounds(dates, rangeKey) {
+    var first = dates[0], last = dates[dates.length - 1];
+    if (rangeKey === "Full") return { start: first, end: last };
+    var preset = RANGE_PRESETS.filter(function (p) { return p.key === rangeKey; })[0];
+    if (!preset) return { start: first, end: last };
+    if (preset.years) {
+      var startISO = subtractYearsISO(last, preset.years);
+      return { start: startISO > first ? startISO : first, end: last };
+    }
+    return { start: preset.start > first ? preset.start : first, end: preset.end < last ? preset.end : last };
+  }
+
+  function sliceIndices(dates, start, end) {
+    var lo = -1, hi = -1;
+    for (var i = 0; i < dates.length; i++) {
+      if (lo === -1 && dates[i] >= start) lo = i;
+      if (dates[i] <= end) hi = i;
+    }
+    if (lo === -1) lo = 0;
+    if (hi === -1) hi = dates.length - 1;
+    if (hi < lo) hi = lo;
+    return [lo, hi];
+  }
+
+  // ---------------------------------------------------------------------
+  // Metrics recompute (JS, for sub-ranges) — mirrors bonpere/performance.py
+  // compute_metrics semantics for cagr/ann_vol/sharpe/mdd.
+  // ---------------------------------------------------------------------
+  function recomputeMetrics(navArr) {
+    var n = navArr.length;
+    if (n < 2) return null;
+    var cumReturn = navArr[n - 1] / navArr[0] - 1;
+    var years = n / 252;
+    var cagr = years > 0 ? Math.pow(1 + cumReturn, 1 / years) - 1 : 0;
+    var rets = [];
+    for (var i = 1; i < n; i++) rets.push(navArr[i] / navArr[i - 1] - 1);
+    var mean = rets.reduce(function (a, b) { return a + b; }, 0) / rets.length;
+    var variance = rets.length > 1
+      ? rets.reduce(function (a, b) { return a + Math.pow(b - mean, 2); }, 0) / (rets.length - 1)
+      : 0;
+    var annVol = Math.sqrt(variance) * Math.sqrt(252);
+    var sharpe = annVol > 0 ? (mean * 252) / annVol : 0;
+    var peak = navArr[0], mdd = 0;
+    for (var j = 0; j < n; j++) {
+      if (navArr[j] > peak) peak = navArr[j];
+      var dd = navArr[j] / peak - 1;
+      if (dd < mdd) mdd = dd;
+    }
+    return { cagr: cagr, ann_vol: annVol, sharpe: sharpe, mdd: mdd, cum_return: cumReturn, n_days: n };
+  }
+
+  // =======================================================================
+  // Render: header + chips
+  // =======================================================================
+  function renderHeader() {
+    document.getElementById("hdr-sub").textContent = "Generated " + PAYLOAD.generated_on;
+    var pd = poolData();
+    var cfg = pd.config;
+    var chips = [
+      "pool " + cfg.pool,
+      "rule " + cfg.signal_rule + (cfg.signal_rule === "ma200_adx" ? "@" + cfg.adx_threshold : ""),
+      "ma" + cfg.ma_window,
+      cfg.rebalance_frequency,
+      cfg.allocator,
+      cfg.execution_policy,
+      cfg.fill_mode + " fill",
+      "drift " + fmt.pctPlain(cfg.drift_threshold, 0),
+      "PFU " + fmt.pctPlain(cfg.pfu_rate, 1),
+      cfg.transaction_cost_bps + "bps",
+      "carryfwd " + cfg.loss_carryforward_years + "y"
+    ];
+    var row = document.getElementById("cfg-chips");
+    row.innerHTML = "";
+    chips.forEach(function (c) {
+      var el = document.createElement("span");
+      el.className = "chip";
+      el.textContent = c;
+      row.appendChild(el);
+    });
+  }
+
+  // =======================================================================
+  // Render: pool switcher + range presets
+  // =======================================================================
+  function renderFilters() {
+    var sw = document.getElementById("pool-switcher");
+    sw.innerHTML = "";
+    var lbl = document.createElement("span");
+    lbl.className = "filter-label";
+    lbl.textContent = "Pool";
+    sw.appendChild(lbl);
+    PAYLOAD.pool_order.forEach(function (p) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "seg-btn" + (p === state.pool ? " active" : "");
+      btn.textContent = p;
+      btn.setAttribute("aria-pressed", p === state.pool ? "true" : "false");
+      btn.addEventListener("click", function () {
+        state.pool = p;
+        state.rangeKey = "Full";
+        renderAll();
+      });
+      sw.appendChild(btn);
+    });
+
+    var rp = document.getElementById("range-presets");
+    rp.innerHTML = "";
+    var lbl2 = document.createElement("span");
+    lbl2.className = "filter-label";
+    lbl2.textContent = "Range";
+    rp.appendChild(lbl2);
+    var dates = poolData().nav.dates;
+    RANGE_PRESETS.forEach(function (preset) {
+      if (!rangeAvailable(dates, preset)) return;
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "seg-btn" + (preset.key === state.rangeKey ? " active" : "");
+      btn.textContent = preset.label;
+      btn.setAttribute("aria-pressed", preset.key === state.rangeKey ? "true" : "false");
+      btn.addEventListener("click", function () {
+        state.rangeKey = preset.key;
+        renderScoped();
+      });
+      rp.appendChild(btn);
+    });
+  }
+
+  // =======================================================================
+  // Render: caveat banner
+  // =======================================================================
+  function renderBanner() {
+    var pd = poolData();
+    var el = document.getElementById("caveat-banner");
+    el.innerHTML = "";
+    var head = document.createElement("div");
+    head.textContent = "Pool " + state.pool + " — role: " + pd.meta.role + ".";
+    el.appendChild(head);
+    var ul = document.createElement("ul");
+    (pd.meta.caveats || []).forEach(function (c) {
+      var li = document.createElement("li");
+      li.textContent = c;
+      ul.appendChild(li);
+    });
+    el.appendChild(ul);
+  }
+
+  // =======================================================================
+  // Render: stat tiles
+  // =======================================================================
+  function renderTiles() {
+    var pd = poolData();
+    var dates = pd.nav.dates;
+    var bounds = computeRangeBounds(dates, state.rangeKey);
+    var idx = sliceIndices(dates, bounds.start, bounds.end);
+    var lo = idx[0], hi = idx[1];
+    var isFull = state.rangeKey === "Full";
+    var rangeLabel = isFull ? "full period" : "selected range (" + bounds.start + " → " + bounds.end + ")";
+
+    var stratSlice = pd.nav.strategy.slice(lo, hi + 1);
+    var s6040Slice = pd.nav.s6040 ? pd.nav.s6040.slice(lo, hi + 1) : null;
+
+    var stratM, s6040M, cagr, mdd, sharpe;
+    if (isFull) {
+      cagr = pd.metrics.strategy.cagr;
+      mdd = pd.metrics.strategy.mdd;
+      sharpe = pd.metrics.strategy.sharpe;
+    } else {
+      stratM = recomputeMetrics(stratSlice);
+      cagr = stratM ? stratM.cagr : null;
+      mdd = stratM ? stratM.mdd : null;
+      sharpe = stratM ? stratM.sharpe : null;
+    }
+    var s6040Cagr = null, s6040Mdd = null;
+    if (pd.metrics.s6040) {
+      if (isFull) {
+        s6040Cagr = pd.metrics.s6040.cagr;
+        s6040Mdd = pd.metrics.s6040.mdd;
+      } else if (s6040Slice) {
+        s6040M = recomputeMetrics(s6040Slice);
+        s6040Cagr = s6040M ? s6040M.cagr : null;
+        s6040Mdd = s6040M ? s6040M.mdd : null;
+      }
+    }
+
+    // Trades/yr + tax paid, scoped to range.
+    var tradesPerYear, taxPaid, taxDrag;
+    if (isFull) {
+      tradesPerYear = pd.summary.trades_per_year;
+      taxPaid = pd.summary.total_tax;
+      taxDrag = pd.metrics.strategy.tax_drag;
+    } else {
+      var tradesInRange = pd.trades.filter(function (t) { return t.date >= bounds.start && t.date <= bounds.end; });
+      var years = Math.max(stratSlice.length / 252, 1 / 252);
+      tradesPerYear = tradesInRange.length / years;
+      // Tax settles annually (PFU) — a partial year's tax_due cannot be
+      // attributed exactly to a sub-range. Only include tax years whose
+      // *entire* calendar year lies within [bounds.start, bounds.end];
+      // the tile subtitle below flags this as partial coverage.
+      taxPaid = 0;
+      pd.tax_history.forEach(function (r) {
+        var yStart = r.year + "-01-01";
+        var yEnd = r.year + "-12-31";
+        if (bounds.start <= yStart && bounds.end >= yEnd) taxPaid += r.tax_due;
+      });
+      taxDrag = taxPaid / pd.config.initial_capital;
+    }
+
+    var finalNav = isFull ? pd.summary.nav_final : stratSlice[stratSlice.length - 1];
+
+    var tiles = [];
+
+    // 1. Strategy CAGR
+    var cagrDelta = (cagr !== null && s6040Cagr !== null) ? cagr - s6040Cagr : null;
+    tiles.push({
+      label: "Strategy CAGR (" + rangeLabel + ")",
+      value: fmt.pctPlain(cagr, 1),
+      delta: cagrDelta === null ? "no 60/40 benchmark" : fmt.ppDelta(cagrDelta) + " vs 60/40",
+      up: cagrDelta !== null && cagrDelta > 0
+    });
+
+    // 2. Max drawdown (shallower = good, i.e. mdd closer to 0)
+    var mddDelta = (mdd !== null && s6040Mdd !== null) ? mdd - s6040Mdd : null; // less negative -> positive delta = shallower
+    tiles.push({
+      label: "Max drawdown",
+      value: fmt.pctPlain(mdd, 1),
+      delta: mddDelta === null ? "no 60/40 benchmark" : fmt.ppDelta(mddDelta) + " vs 60/40",
+      up: mddDelta !== null && mddDelta > 0
+    });
+
+    // 3. Sharpe
+    tiles.push({
+      label: "Sharpe",
+      value: fmt.num(sharpe, 2),
+      delta: "raw returns, no rf subtraction",
+      up: null
+    });
+
+    // 4. Trades/yr
+    tiles.push({
+      label: "Trades / yr",
+      value: fmt.num(tradesPerYear, 1),
+      delta: "mandate: ≤ ~8",
+      up: tradesPerYear <= 8
+    });
+
+    // 5. Tax paid
+    tiles.push({
+      label: "Tax paid",
+      value: fmt.usd(taxPaid, 0),
+      delta: fmt.pctPlain(taxDrag, 2) + " of initial capital" + (isFull ? "" : " · full tax years in range only"),
+      up: null
+    });
+
+    // 6. Final NAV
+    tiles.push({
+      label: isFull ? "Final NAV" : "NAV at range end",
+      value: fmt.usd(finalNav, 0),
+      delta: "from " + fmt.usd(pd.config.initial_capital, 0) + " initial",
+      up: null
+    });
+
+    var row = document.getElementById("tile-row");
+    row.innerHTML = "";
+    tiles.forEach(function (t) {
+      var el = document.createElement("div");
+      el.className = "tile";
+      var deltaClass = t.up === true ? "up" : (t.up === false ? "down" : "");
+      el.innerHTML =
+        '<div class="tl"></div><div class="tv"></div><div class="td ' + deltaClass + '"></div>';
+      el.querySelector(".tl").textContent = t.label;
+      el.querySelector(".tv").textContent = t.value;
+      el.querySelector(".td").textContent = t.delta;
+      row.appendChild(el);
+    });
+  }
+
+  // =======================================================================
+  // Shared chart infra
+  // =======================================================================
+  var SVGNS = "http://www.w3.org/2000/svg";
+  function svgEl(tag, attrs) {
+    var el = document.createElementNS(SVGNS, tag);
+    if (attrs) for (var k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+
+  // Keyed by chart id (the target SVG element id) so re-rendering a card on
+  // a pool switch / range click *replaces* its draw() closure instead of
+  // appending a new one — otherwise every prior closure keeps getting
+  // replayed on every future resize, forever.
+  var chartRegistry = {};
+  function registerChart(id, fn) { chartRegistry[id] = fn; }
+  function redrawAllCharts() {
+    Object.keys(chartRegistry).forEach(function (id) {
+      try { chartRegistry[id](); } catch (e) { /* defensive */ }
+    });
+  }
+
+  var resizeTimer = null;
+  window.addEventListener("resize", function () {
+    if (resizeTimer) clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(redrawAllCharts, 120);
+  });
+  if (typeof ResizeObserver !== "undefined") {
+    var ro = new ResizeObserver(function () {
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(redrawAllCharts, 80);
+    });
+    ro.observe(document.getElementById("app"));
+  }
+
+  var tooltipEl = document.getElementById("tooltip");
+  function hideTooltip() { tooltipEl.style.display = "none"; }
+  function showTooltip(clientX, clientY, title, rows) {
+    tooltipEl.innerHTML = "";
+    var t = document.createElement("div");
+    t.className = "tt-title";
+    t.textContent = title;
+    tooltipEl.appendChild(t);
+    rows.forEach(function (r) {
+      var row = document.createElement("div");
+      row.className = "tt-row";
+      var key = document.createElement("span");
+      key.className = "tt-key";
+      key.style.background = r.color;
+      row.appendChild(key);
+      var val = document.createElement("span");
+      val.className = "tt-val";
+      val.textContent = r.value;
+      row.appendChild(val);
+      var name = document.createElement("span");
+      name.className = "tt-name";
+      name.textContent = r.name;
+      row.appendChild(name);
+      tooltipEl.appendChild(row);
+    });
+    tooltipEl.style.display = "block";
+    // Measure the actual rendered size (content-dependent) rather than
+    // guessing a fixed width, and clamp both axes against the viewport —
+    // long labels can otherwise overflow the right/left edge, and nothing
+    // previously stopped the tooltip rendering off the bottom.
+    var rect = tooltipEl.getBoundingClientRect();
+    var tw = rect.width, th = rect.height;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var x = clientX + 14;
+    if (x + tw > vw) x = clientX - tw - 14;
+    if (x < 0) x = 0;
+    var y = clientY + 14;
+    if (y + th > vh) y = clientY - th - 14;
+    if (y < 0) y = 0;
+    tooltipEl.style.left = x + "px";
+    tooltipEl.style.top = y + "px";
+  }
+
+  // ---- Generic multi-series time chart (line + optional area wash) -------
+  function renderTimeSeriesChart(opts) {
+    // opts: {svgId, legendId, dates, series:[{key,label,color,values|null}],
+    //        height, yFormatter, logScale, directLabels, tooltipTitle(i)->str}
+    var svg = document.getElementById(opts.svgId);
+    var legendEl = opts.legendId ? document.getElementById(opts.legendId) : null;
+
+    function draw() {
+      var container = svg.parentElement;
+      var width = container.clientWidth || 600;
+      var height = opts.height || 260;
+      svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+      svg.innerHTML = "";
+
+      var activeSeries = opts.series.filter(function (s) { return s.values && s.values.length; });
+      var margin = { top: 10, right: 62, bottom: 20, left: 54 };
+      var plotW = Math.max(10, width - margin.left - margin.right);
+      var plotH = Math.max(10, height - margin.top - margin.bottom);
+      var n = opts.dates.length;
+
+      if (n < 2 || activeSeries.length === 0) {
+        var msg = svgEl("text", { x: width / 2, y: height / 2, "text-anchor": "middle", fill: cssVar("--c-ink-muted"), "font-size": 12 });
+        msg.textContent = "No data for this range";
+        svg.appendChild(msg);
+        return;
+      }
+
+      var useLog = !!opts.logScale;
+      var allVals = [];
+      activeSeries.forEach(function (s) { allVals = allVals.concat(s.values); });
+      var minV = Math.min.apply(null, allVals);
+      var maxV = Math.max.apply(null, allVals);
+      if (useLog) minV = Math.max(minV, 1e-6);
+      if (minV === maxV) { minV -= 1; maxV += 1; }
+      var pad = (maxV - minV) * 0.08;
+      var yMin = useLog ? minV : minV - pad;
+      var yMax = maxV + pad;
+
+      function xScale(i) { return margin.left + (n === 1 ? 0 : (i / (n - 1)) * plotW); }
+      function yScale(v) {
+        if (useLog) {
+          var lv = Math.log(Math.max(v, 1e-6));
+          var lMin = Math.log(Math.max(yMin, 1e-6));
+          var lMax = Math.log(Math.max(yMax, 1e-6));
+          return margin.top + plotH - ((lv - lMin) / (lMax - lMin || 1)) * plotH;
+        }
+        return margin.top + plotH - ((v - yMin) / (yMax - yMin || 1)) * plotH;
+      }
+
+      // gridlines (y)
+      var ticks = 5;
+      for (var g = 0; g <= ticks; g++) {
+        var gv = yMin + (g / ticks) * (yMax - yMin);
+        var gy = yScale(gv);
+        svg.appendChild(svgEl("line", {
+          x1: margin.left, x2: margin.left + plotW, y1: gy, y2: gy,
+          stroke: cssVar("--c-gridline"), "stroke-width": 1
+        }));
+        var lbl = svgEl("text", {
+          x: margin.left - 8, y: gy + 3, "text-anchor": "end",
+          fill: cssVar("--c-ink-muted"), "font-size": 10.5
+        });
+        lbl.setAttribute("font-family", "inherit");
+        lbl.textContent = opts.yFormatter ? opts.yFormatter(gv) : fmt.num(gv, 0);
+        svg.appendChild(lbl);
+      }
+      // zero baseline if in range and not log
+      if (!useLog && yMin < 0 && yMax > 0) {
+        var zy = yScale(0);
+        svg.appendChild(svgEl("line", {
+          x1: margin.left, x2: margin.left + plotW, y1: zy, y2: zy,
+          stroke: cssVar("--c-baseline"), "stroke-width": 1
+        }));
+      }
+      // x-axis year ticks
+      var yearSeen = {};
+      for (var i = 0; i < n; i++) {
+        var yr = opts.dates[i].slice(0, 4);
+        if (!yearSeen[yr]) {
+          yearSeen[yr] = true;
+          var xx = xScale(i);
+          var t2 = svgEl("text", {
+            x: xx, y: margin.top + plotH + 15, "text-anchor": "middle",
+            fill: cssVar("--c-ink-muted"), "font-size": 10.5
+          });
+          t2.textContent = yr;
+          svg.appendChild(t2);
+        }
+      }
+
+      // area wash + lines
+      activeSeries.forEach(function (s) {
+        var pathD = "";
+        for (var i2 = 0; i2 < s.values.length; i2++) {
+          var x2 = xScale(i2), y2 = yScale(s.values[i2]);
+          pathD += (i2 === 0 ? "M" : "L") + x2 + "," + y2 + " ";
+        }
+        if (opts.area) {
+          var areaD = pathD + "L" + xScale(s.values.length - 1) + "," + (margin.top + plotH) +
+            " L" + xScale(0) + "," + (margin.top + plotH) + " Z";
+          svg.appendChild(svgEl("path", { d: areaD, fill: s.color, opacity: 0.10, stroke: "none" }));
+        }
+        svg.appendChild(svgEl("path", {
+          d: pathD, fill: "none", stroke: s.color, "stroke-width": 2,
+          "stroke-linejoin": "round", "stroke-linecap": "round"
+        }));
+        if (opts.directLabels) {
+          var lastI = s.values.length - 1;
+          var lx = xScale(lastI), ly = yScale(s.values[lastI]);
+          svg.appendChild(svgEl("rect", { x: lx + 5, y: ly - 6, width: 9, height: 2, fill: s.color }));
+          var lt = svgEl("text", {
+            x: lx + 17, y: ly + 3, fill: cssVar("--c-ink-secondary"), "font-size": 11
+          });
+          lt.textContent = s.label;
+          svg.appendChild(lt);
+        }
+      });
+
+      // crosshair
+      var chLine = svgEl("line", {
+        x1: 0, x2: 0, y1: margin.top, y2: margin.top + plotH,
+        class: "crosshair-line"
+      });
+      chLine.style.stroke = cssVar("--c-ink-muted");
+      svg.appendChild(chLine);
+
+      var capture = svgEl("rect", {
+        x: margin.left, y: margin.top, width: plotW, height: plotH,
+        class: "hover-capture", style: "cursor:crosshair;"
+      });
+      capture.addEventListener("mousemove", function (ev) {
+        var rect = svg.getBoundingClientRect();
+        var scaleX = width / rect.width;
+        var mx = (ev.clientX - rect.left) * scaleX;
+        var relX = (mx - margin.left) / plotW;
+        var idx = Math.round(relX * (n - 1));
+        idx = Math.max(0, Math.min(n - 1, idx));
+        var xx = xScale(idx);
+        chLine.setAttribute("x1", xx);
+        chLine.setAttribute("x2", xx);
+        chLine.style.opacity = 1;
+        var rows = activeSeries.map(function (s) {
+          return {
+            color: s.color,
+            value: opts.yFormatter ? opts.yFormatter(s.values[idx]) : fmt.num(s.values[idx], 2),
+            name: s.label
+          };
+        });
+        var title = opts.tooltipTitle ? opts.tooltipTitle(idx) : opts.dates[idx];
+        showTooltip(ev.clientX, ev.clientY, title, rows);
+      });
+      capture.addEventListener("mouseleave", function () {
+        chLine.style.opacity = 0;
+        hideTooltip();
+      });
+      svg.appendChild(capture);
+    }
+
+    draw();
+    registerChart(opts.svgId, draw);
+
+    if (legendEl) {
+      legendEl.innerHTML = "";
+      opts.series.forEach(function (s) {
+        if (!s.values || !s.values.length) return;
+        var item = document.createElement("span");
+        item.className = "legend-item";
+        var sw = document.createElement("span");
+        sw.className = "legend-swatch";
+        sw.style.background = s.color;
+        item.appendChild(sw);
+        var txt = document.createElement("span");
+        txt.textContent = s.label;
+        item.appendChild(txt);
+        legendEl.appendChild(item);
+      });
+    }
+  }
+
+  // ---- Stacked area chart (exposure) --------------------------------
+  function renderStackedAreaChart(opts) {
+    // opts: {svgId, legendId, dates, layers:[{key,label,color,values}], tooltipTitle(i)}
+    var svg = document.getElementById(opts.svgId);
+    var legendEl = opts.legendId ? document.getElementById(opts.legendId) : null;
+
+    function draw() {
+      var container = svg.parentElement;
+      var width = container.clientWidth || 600;
+      var height = opts.height || 240;
+      svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+      svg.innerHTML = "";
+
+      var n = opts.dates.length;
+      var layers = opts.layers;
+      if (n < 2 || layers.length === 0) {
+        var msg = svgEl("text", { x: width / 2, y: height / 2, "text-anchor": "middle", fill: cssVar("--c-ink-muted"), "font-size": 12 });
+        msg.textContent = "No data for this range";
+        svg.appendChild(msg);
+        return;
+      }
+      var margin = { top: 10, right: 14, bottom: 20, left: 46 };
+      var plotW = Math.max(10, width - margin.left - margin.right);
+      var plotH = Math.max(10, height - margin.top - margin.bottom);
+
+      function xScale(i) { return margin.left + (n === 1 ? 0 : (i / (n - 1)) * plotW); }
+      function yScale(v) { return margin.top + plotH - v * plotH; } // v in [0,1]
+
+      // gridlines
+      [0, 0.25, 0.5, 0.75, 1].forEach(function (gv) {
+        var gy = yScale(gv);
+        svg.appendChild(svgEl("line", {
+          x1: margin.left, x2: margin.left + plotW, y1: gy, y2: gy,
+          stroke: cssVar("--c-gridline"), "stroke-width": 1
+        }));
+        var lbl = svgEl("text", { x: margin.left - 8, y: gy + 3, "text-anchor": "end", fill: cssVar("--c-ink-muted"), "font-size": 10.5 });
+        lbl.textContent = Math.round(gv * 100) + "%";
+        svg.appendChild(lbl);
+      });
+      var yearSeen = {};
+      for (var i = 0; i < n; i++) {
+        var yr = opts.dates[i].slice(0, 4);
+        if (!yearSeen[yr]) {
+          yearSeen[yr] = true;
+          var t2 = svgEl("text", { x: xScale(i), y: margin.top + plotH + 15, "text-anchor": "middle", fill: cssVar("--c-ink-muted"), "font-size": 10.5 });
+          t2.textContent = yr;
+          svg.appendChild(t2);
+        }
+      }
+
+      // cumulative baselines
+      var cum = new Array(n).fill(0);
+      var baselines = layers.map(function (layer) {
+        var bl = cum.slice();
+        for (var i2 = 0; i2 < n; i2++) cum[i2] += (layer.values[i2] || 0);
+        return bl;
+      });
+      var tops = layers.map(function (layer, li) {
+        var top = new Array(n);
+        for (var i3 = 0; i3 < n; i3++) top[i3] = baselines[li][i3] + (layer.values[i3] || 0);
+        return top;
+      });
+
+      layers.forEach(function (layer, li) {
+        var top = tops[li], bot = baselines[li];
+        var d = "";
+        for (var i4 = 0; i4 < n; i4++) d += (i4 === 0 ? "M" : "L") + xScale(i4) + "," + yScale(top[i4]) + " ";
+        for (var i5 = n - 1; i5 >= 0; i5--) d += "L" + xScale(i5) + "," + yScale(bot[i5]) + " ";
+        d += "Z";
+        svg.appendChild(svgEl("path", {
+          d: d, fill: layer.color, opacity: 0.88,
+          stroke: cssVar("--c-surface"), "stroke-width": 1
+        }));
+      });
+
+      var chLine = svgEl("line", { x1: 0, x2: 0, y1: margin.top, y2: margin.top + plotH });
+      chLine.style.stroke = cssVar("--c-ink-muted");
+      chLine.style.opacity = 0;
+      svg.appendChild(chLine);
+
+      var capture = svgEl("rect", { x: margin.left, y: margin.top, width: plotW, height: plotH, style: "fill:transparent;cursor:crosshair;" });
+      capture.addEventListener("mousemove", function (ev) {
+        var rect = svg.getBoundingClientRect();
+        var scaleX = width / rect.width;
+        var mx = (ev.clientX - rect.left) * scaleX;
+        var relX = (mx - margin.left) / plotW;
+        var idx = Math.round(relX * (n - 1));
+        idx = Math.max(0, Math.min(n - 1, idx));
+        var xx = xScale(idx);
+        chLine.setAttribute("x1", xx);
+        chLine.setAttribute("x2", xx);
+        chLine.style.opacity = 1;
+        var rows = layers.map(function (layer) {
+          return { color: layer.color, value: fmt.pctPlain(layer.values[idx] || 0, 1), name: layer.label };
+        }).reverse();
+        var title = opts.tooltipTitle ? opts.tooltipTitle(idx) : opts.dates[idx];
+        showTooltip(ev.clientX, ev.clientY, title, rows);
+      });
+      capture.addEventListener("mouseleave", function () { chLine.style.opacity = 0; hideTooltip(); });
+      svg.appendChild(capture);
+    }
+
+    draw();
+    registerChart(opts.svgId, draw);
+
+    if (legendEl) {
+      legendEl.innerHTML = "";
+      opts.layers.forEach(function (layer) {
+        var item = document.createElement("span");
+        item.className = "legend-item";
+        var sw = document.createElement("span");
+        sw.className = "legend-swatch";
+        sw.style.background = layer.color;
+        item.appendChild(sw);
+        var txt = document.createElement("span");
+        txt.textContent = layer.label;
+        item.appendChild(txt);
+        legendEl.appendChild(item);
+      });
+    }
+  }
+
+  // ---- Grouped/single bar chart --------------------------------------
+  function renderBarChart(opts) {
+    // opts: {svgId, legendId, categories:[str], series:[{key,label,color,values}], yFormatter}
+    var svg = document.getElementById(opts.svgId);
+    var legendEl = opts.legendId ? document.getElementById(opts.legendId) : null;
+
+    function draw() {
+      var container = svg.parentElement;
+      var width = container.clientWidth || 600;
+      var height = opts.height || 220;
+      svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+      svg.innerHTML = "";
+
+      var cats = opts.categories;
+      var activeSeries = opts.series.filter(function (s) { return s.values; });
+      if (cats.length === 0 || activeSeries.length === 0) {
+        var msg = svgEl("text", { x: width / 2, y: height / 2, "text-anchor": "middle", fill: cssVar("--c-ink-muted"), "font-size": 12 });
+        msg.textContent = "No data";
+        svg.appendChild(msg);
+        return;
+      }
+      var margin = { top: 10, right: 14, bottom: 24, left: 54 };
+      var plotW = Math.max(10, width - margin.left - margin.right);
+      var plotH = Math.max(10, height - margin.top - margin.bottom);
+
+      var allVals = [];
+      activeSeries.forEach(function (s) { s.values.forEach(function (v) { if (v !== null && v !== undefined) allVals.push(v); }); });
+      var minV = Math.min(0, Math.min.apply(null, allVals));
+      var maxV = Math.max(0, Math.max.apply(null, allVals));
+      if (minV === maxV) { maxV = minV + 1; }
+      var pad = (maxV - minV) * 0.1 || 1;
+      var yMin = minV - pad, yMax = maxV + pad;
+
+      function yScale(v) { return margin.top + plotH - ((v - yMin) / (yMax - yMin)) * plotH; }
+      var zeroY = yScale(0);
+
+      [yMin, yMin + (yMax - yMin) * 0.25, yMin + (yMax - yMin) * 0.5, yMin + (yMax - yMin) * 0.75, yMax].forEach(function (gv) {
+        var gy = yScale(gv);
+        svg.appendChild(svgEl("line", { x1: margin.left, x2: margin.left + plotW, y1: gy, y2: gy, stroke: cssVar("--c-gridline"), "stroke-width": 1 }));
+        var lbl = svgEl("text", { x: margin.left - 8, y: gy + 3, "text-anchor": "end", fill: cssVar("--c-ink-muted"), "font-size": 10.5 });
+        lbl.textContent = opts.yFormatter ? opts.yFormatter(gv) : fmt.num(gv, 0);
+        svg.appendChild(lbl);
+      });
+      svg.appendChild(svgEl("line", { x1: margin.left, x2: margin.left + plotW, y1: zeroY, y2: zeroY, stroke: cssVar("--c-baseline"), "stroke-width": 1 }));
+
+      var groupW = plotW / cats.length;
+      var nS = activeSeries.length;
+      var barGap = 2;
+      var barW = Math.min(24, (groupW - 10) / nS - barGap);
+      if (barW < 2) barW = 2;
+
+      cats.forEach(function (cat, ci) {
+        var groupX = margin.left + ci * groupW + groupW / 2;
+        activeSeries.forEach(function (s, si) {
+          var v = s.values[ci];
+          var bx = groupX - (nS * (barW + barGap)) / 2 + si * (barW + barGap);
+          var barTooltip = { cat: cat, s: s, v: v };
+          if (v === null || v === undefined) return;
+          var by = yScale(v);
+          var top = Math.min(by, zeroY);
+          var h = Math.abs(by - zeroY);
+          var rectEl = svgEl("rect", {
+            x: bx, y: top, width: barW, height: Math.max(h, 0.5),
+            fill: s.color, rx: 3, ry: 3
+          });
+          rectEl.style.cursor = "pointer";
+          rectEl.addEventListener("mousemove", function (ev) {
+            rectEl.style.opacity = 0.85;
+            var rows = [{ color: s.color, value: opts.yFormatter ? opts.yFormatter(v) : fmt.num(v, 2), name: s.label }];
+            showTooltip(ev.clientX, ev.clientY, cat + (opts.partialYears && opts.partialYears.indexOf(parseInt(cat, 10)) > -1 ? " *" : ""), rows);
+          });
+          rectEl.addEventListener("mouseleave", function () { rectEl.style.opacity = 1; hideTooltip(); });
+          svg.appendChild(rectEl);
+        });
+        var xlabel = svgEl("text", { x: groupX, y: margin.top + plotH + 15, "text-anchor": "middle", fill: cssVar("--c-ink-muted"), "font-size": 10.5 });
+        xlabel.textContent = cat + (opts.partialYears && opts.partialYears.indexOf(parseInt(cat, 10)) > -1 ? "*" : "");
+        svg.appendChild(xlabel);
+      });
+    }
+
+    draw();
+    registerChart(opts.svgId, draw);
+
+    if (legendEl) {
+      legendEl.innerHTML = "";
+      if (opts.series.filter(function (s) { return s.values; }).length > 1) {
+        opts.series.forEach(function (s) {
+          if (!s.values) return;
+          var item = document.createElement("span");
+          item.className = "legend-item";
+          var sw = document.createElement("span");
+          sw.className = "legend-swatch";
+          sw.style.background = s.color;
+          item.appendChild(sw);
+          var txt = document.createElement("span");
+          txt.textContent = s.label;
+          item.appendChild(txt);
+          legendEl.appendChild(item);
+        });
+      }
+    }
+  }
+
+  // =======================================================================
+  // Render: equity chart
+  // =======================================================================
+  function renderEquityChart() {
+    var pd = poolData();
+    var dates = pd.nav.dates;
+    var bounds = computeRangeBounds(dates, state.rangeKey);
+    var idx = sliceIndices(dates, bounds.start, bounds.end);
+    var lo = idx[0], hi = idx[1];
+    var sliceDates = dates.slice(lo, hi + 1);
+
+    document.getElementById("equity-title").textContent =
+      "Equity — " + state.pool + " — net (strategy) vs gross benchmarks";
+    document.getElementById("equity-subtitle").textContent =
+      (state.rangeKey === "Full" ? "full period" : "selected range") + " · " + sliceDates[0] + " → " + sliceDates[sliceDates.length - 1];
+
+    renderTimeSeriesChart({
+      svgId: "equity-svg",
+      legendId: "equity-legend",
+      dates: sliceDates,
+      height: 280,
+      area: true,
+      directLabels: true,
+      logScale: state.logScale,
+      yFormatter: function (v) { return "$" + fmt.num(v, 0); },
+      tooltipTitle: function (i) { return sliceDates[i]; },
+      series: [
+        { key: "strategy", label: "Strategy", color: cssVar("--c-strategy"), values: pd.nav.strategy.slice(lo, hi + 1) },
+        { key: "bh", label: pd.meta.bh_label || "Buy & hold", color: cssVar("--c-bh"), values: pd.nav.bh ? pd.nav.bh.slice(lo, hi + 1) : null },
+        { key: "s6040", label: pd.meta.s6040_label || "60/40", color: cssVar("--c-s6040"), values: pd.nav.s6040 ? pd.nav.s6040.slice(lo, hi + 1) : null }
+      ]
+    });
+  }
+
+  document.getElementById("log-toggle").addEventListener("click", function () {
+    state.logScale = !state.logScale;
+    this.classList.toggle("active", state.logScale);
+    this.setAttribute("aria-pressed", state.logScale ? "true" : "false");
+    renderEquityChart();
+  });
+
+  // =======================================================================
+  // Render: drawdown chart
+  // =======================================================================
+  function drawdownSeries(navArr) {
+    var out = new Array(navArr.length);
+    var peak = -Infinity;
+    for (var i = 0; i < navArr.length; i++) {
+      if (navArr[i] > peak) peak = navArr[i];
+      out[i] = peak > 0 ? (navArr[i] / peak - 1) : 0;
+    }
+    return out;
+  }
+
+  function renderDrawdownChart() {
+    var pd = poolData();
+    var dates = pd.nav.dates;
+    var bounds = computeRangeBounds(dates, state.rangeKey);
+    var idx = sliceIndices(dates, bounds.start, bounds.end);
+    var lo = idx[0], hi = idx[1];
+    var sliceDates = dates.slice(lo, hi + 1);
+
+    document.getElementById("drawdown-subtitle").textContent =
+      "nav / running max − 1, per series · " + (state.rangeKey === "Full" ? "full period" : "selected range");
+
+    var stratNav = pd.nav.strategy.slice(lo, hi + 1);
+    var bhNav = pd.nav.bh ? pd.nav.bh.slice(lo, hi + 1) : null;
+    var s6040Nav = pd.nav.s6040 ? pd.nav.s6040.slice(lo, hi + 1) : null;
+
+    renderTimeSeriesChart({
+      svgId: "drawdown-svg",
+      legendId: "drawdown-legend",
+      dates: sliceDates,
+      height: 220,
+      area: true,
+      directLabels: false,
+      logScale: false,
+      yFormatter: function (v) { return fmt.pctPlain(v, 0); },
+      tooltipTitle: function (i) { return sliceDates[i]; },
+      series: [
+        { key: "strategy", label: "Strategy", color: cssVar("--c-strategy"), values: drawdownSeries(stratNav) },
+        { key: "bh", label: pd.meta.bh_label || "Buy & hold", color: cssVar("--c-bh"), values: bhNav ? drawdownSeries(bhNav) : null },
+        { key: "s6040", label: pd.meta.s6040_label || "60/40", color: cssVar("--c-s6040"), values: s6040Nav ? drawdownSeries(s6040Nav) : null }
+      ]
+    });
+  }
+
+  // =======================================================================
+  // Render: exposure chart
+  // =======================================================================
+  function assignSleeveColors(riskySymbolsSorted, weightsPayload) {
+    var symbols = weightsPayload.symbols;
+    var idxMap = {};
+    symbols.forEach(function (s, i) { idxMap[s] = i; });
+    var avg = {};
+    riskySymbolsSorted.forEach(function (s) {
+      var i = idxMap[s];
+      if (i === undefined) { avg[s] = 0; return; }
+      var sum = 0, cnt = 0;
+      weightsPayload.rows.forEach(function (r) {
+        var v = r[i];
+        if (v !== null && v !== undefined) { sum += v; cnt++; }
+      });
+      avg[s] = cnt ? sum / cnt : 0;
+    });
+    var kept = riskySymbolsSorted.slice();
+    var folded = [];
+    if (riskySymbolsSorted.length > 7) {
+      var byAvgDesc = riskySymbolsSorted.slice().sort(function (a, b) { return avg[b] - avg[a]; });
+      kept = byAvgDesc.slice(0, 7).sort();
+      folded = riskySymbolsSorted.filter(function (s) { return kept.indexOf(s) === -1; });
+    }
+    var colorMap = {};
+    kept.forEach(function (s, i) { colorMap[s] = cssVar(SLEEVE_COLOR_VARS[i]); });
+    return { kept: kept, folded: folded, colorMap: colorMap };
+  }
+
+  function renderExposureChart() {
+    var pd = poolData();
+    var w = pd.weights;
+    var dates = w.dates;
+    if (!dates || !dates.length) {
+      renderStackedAreaChart({ svgId: "exposure-svg", legendId: "exposure-legend", dates: [], layers: [] });
+      return;
+    }
+    var bounds = computeRangeBounds(pd.nav.dates, state.rangeKey);
+    var idx = sliceIndices(dates, bounds.start, bounds.end);
+    var lo = idx[0], hi = idx[1];
+    var sliceDates = dates.slice(lo, hi + 1);
+    var sliceRows = w.rows.slice(lo, hi + 1);
+    var sliceResidual = w.residual_cash.slice(lo, hi + 1);
+
+    document.getElementById("exposure-subtitle").textContent =
+      "weekly sampled weights by sleeve, incl. cash leg · " + (state.rangeKey === "Full" ? "full period" : "selected range");
+
+    var riskySymbols = pd.selection.symbols;
+    var assign = assignSleeveColors(riskySymbols, w);
+    var idxMap = {};
+    w.symbols.forEach(function (s, i) { idxMap[s] = i; });
+
+    var layers = [];
+    // Cash leg first (bottom of stack) — neutral gray, never a categorical slot.
+    var rf = pd.meta.risk_free;
+    if (idxMap[rf] !== undefined) {
+      var rfI = idxMap[rf];
+      layers.push({
+        key: rf,
+        label: (pd.meta.names && pd.meta.names[rf]) ? rf + " — " + pd.meta.names[rf] + " (cash)" : rf + " (cash)",
+        color: cssVar("--c-cash"),
+        values: sliceRows.map(function (r) { return r[rfI] || 0; })
+      });
+    }
+    layers.push({
+      key: "__residual__",
+      label: "Uninvested cash",
+      color: cssVar("--c-cash-residual"),
+      values: sliceResidual
+    });
+    assign.kept.forEach(function (s) {
+      var i = idxMap[s];
+      layers.push({
+        key: s,
+        label: (pd.meta.names && pd.meta.names[s]) ? s + " — " + pd.meta.names[s] : s,
+        color: assign.colorMap[s],
+        values: i !== undefined ? sliceRows.map(function (r) { return r[i] || 0; }) : sliceDates.map(function () { return 0; })
+      });
+    });
+    if (assign.folded.length) {
+      layers.push({
+        key: "__other__",
+        label: "Other (" + assign.folded.join(", ") + ")",
+        color: cssVar("--c-other"),
+        values: sliceDates.map(function (_, di) {
+          var sum = 0;
+          assign.folded.forEach(function (s) {
+            var i = idxMap[s];
+            if (i !== undefined) sum += (sliceRows[di][i] || 0);
+          });
+          return sum;
+        })
+      });
+    }
+
+    renderStackedAreaChart({
+      svgId: "exposure-svg",
+      legendId: "exposure-legend",
+      dates: sliceDates,
+      height: 240,
+      layers: layers,
+      tooltipTitle: function (i) { return sliceDates[i]; }
+    });
+  }
+
+  // =======================================================================
+  // Render: signal ribbon
+  // =======================================================================
+  function renderRibbon() {
+    var pd = poolData();
+    var body = document.getElementById("ribbon-body");
+    body.innerHTML = "";
+    var navDates = pd.nav.dates;
+    var bounds = computeRangeBounds(navDates, state.rangeKey);
+    var rangeStart = bounds.start, rangeEnd = bounds.end;
+    var startMs = parseISO(rangeStart).getTime();
+    var endMs = parseISO(rangeEnd).getTime();
+    var spanMs = Math.max(1, endMs - startMs);
+
+    pd.selection.symbols.forEach(function (sym) {
+      var row = document.createElement("div");
+      row.className = "ribbon-row";
+      var label = document.createElement("div");
+      label.className = "ribbon-label";
+      var name = (pd.meta.names && pd.meta.names[sym]) ? pd.meta.names[sym] : "";
+      label.innerHTML = '<b></b> <span></span>';
+      label.querySelector("b").textContent = sym;
+      label.querySelector("span").textContent = name ? "— " + name : "";
+      row.appendChild(label);
+
+      var track = document.createElement("div");
+      track.className = "ribbon-track";
+      var intervals = (pd.selection.intervals && pd.selection.intervals[sym]) || [];
+      intervals.forEach(function (iv) {
+        var s = iv[0], e = iv[1];
+        if (e < rangeStart || s > rangeEnd) return;
+        var cs = s < rangeStart ? rangeStart : s;
+        var ce = e > rangeEnd ? rangeEnd : e;
+        var sMs = parseISO(cs).getTime(), eMs = parseISO(ce).getTime();
+        var leftPct = ((sMs - startMs) / spanMs) * 100;
+        var widthPct = Math.max(0.3, ((eMs - sMs) / spanMs) * 100);
+        var seg = document.createElement("div");
+        seg.className = "ribbon-seg";
+        seg.style.left = leftPct + "%";
+        seg.style.width = widthPct + "%";
+        seg.addEventListener("mousemove", function (ev) {
+          showTooltip(ev.clientX, ev.clientY, sym, [{ color: cssVar("--c-strategy"), value: s + " → " + e, name: "selected interval" }]);
+        });
+        seg.addEventListener("mouseleave", hideTooltip);
+        track.appendChild(seg);
+      });
+      row.appendChild(track);
+      body.appendChild(row);
+    });
+  }
+
+  // =======================================================================
+  // Render: yearly returns
+  // =======================================================================
+  function renderYearly() {
+    var pd = poolData();
+    var yr = pd.yearly_returns;
+    document.getElementById("yearly-subtitle").textContent =
+      "calendar-year returns from year-end NAV — full period" + (yr.partial_years && yr.partial_years.length ? " (* partial year)" : "");
+    renderBarChart({
+      svgId: "yearly-svg",
+      legendId: "yearly-legend",
+      categories: yr.years.map(function (y) { return String(y); }),
+      partialYears: yr.partial_years || [],
+      height: 220,
+      yFormatter: function (v) { return fmt.pctPlain(v, 0); },
+      series: [
+        { key: "strategy", label: "Strategy", color: cssVar("--c-strategy"), values: yr.strategy },
+        { key: "bh", label: pd.meta.bh_label || "Buy & hold", color: cssVar("--c-bh"), values: yr.bh },
+        { key: "s6040", label: pd.meta.s6040_label || "60/40", color: cssVar("--c-s6040"), values: yr.s6040 }
+      ]
+    });
+  }
+
+  // =======================================================================
+  // Render: metrics table
+  // =======================================================================
+  var METRIC_COLS = [
+    { key: "cagr", label: "CAGR", pct: true },
+    { key: "cum_return", label: "Cum return", pct: true },
+    { key: "ann_vol", label: "Ann vol", pct: true },
+    { key: "sharpe", label: "Sharpe", pct: false },
+    { key: "sortino", label: "Sortino", pct: false },
+    { key: "mdd", label: "MDD", pct: true },
+    { key: "calmar", label: "Calmar", pct: false },
+    { key: "hit_rate", label: "Hit rate", pct: true },
+    { key: "tax_drag", label: "Tax drag", pct: true },
+    { key: "tc_drag", label: "TC drag", pct: true },
+    { key: "turnover_annual", label: "Turnover", pct: true },
+    { key: "trades_per_year", label: "Trades/yr", pct: false }
+  ];
+
+  function renderMetricsTable() {
+    var pd = poolData();
+    var table = document.getElementById("metrics-table");
+    var thead = "<thead><tr><th>Series</th>" + METRIC_COLS.map(function (c) { return "<th class='num'>" + c.label + "</th>"; }).join("") + "</tr></thead>";
+    var rows = [
+      { label: "Strategy", m: pd.metrics.strategy, isStrategy: true },
+      { label: pd.meta.bh_label || "Buy & hold", m: pd.metrics.bh, isStrategy: false },
+      { label: pd.meta.s6040_label || "60/40", m: pd.metrics.s6040, isStrategy: false }
+    ];
+    var tbody = "<tbody>" + rows.map(function (r) {
+      var cells = METRIC_COLS.map(function (c) {
+        if (c.key === "trades_per_year" && !r.isStrategy) return "<td class='num em-dash'>—</td>";
+        if (!r.m) return "<td class='num em-dash'>—</td>";
+        var v = r.m[c.key];
+        if (v === undefined || v === null) return "<td class='num em-dash'>—</td>";
+        var text = c.pct ? fmt.pct(v, 2) : fmt.num(v, 2);
+        return "<td class='num'>" + text + "</td>";
+      }).join("");
+      return "<tr><td>" + r.label + "</td>" + cells + "</tr>";
+    }).join("") + "</tbody>";
+    table.innerHTML = thead + tbody;
+  }
+
+  // =======================================================================
+  // Render: sub-period tables
+  // =======================================================================
+  var SUB_PERIOD_TITLES = {
+    GFC: "GFC (2007–2009)",
+    Recovery: "Recovery (2010–2014)",
+    Late_Cycle: "Late Cycle (2015–2019)",
+    COVID: "COVID (2020)",
+    Post_COVID: "Post-COVID (2021–)"
+  };
+  var SUB_PERIOD_ORDER = ["GFC", "Recovery", "Late_Cycle", "COVID", "Post_COVID"];
+
+  function renderSubPeriods() {
+    var pd = poolData();
+    var body = document.getElementById("subperiod-body");
+    body.innerHTML = "";
+    var sp = pd.sub_periods || {};
+    var stratPeriods = sp.strategy || {};
+    var present = SUB_PERIOD_ORDER.filter(function (p) { return stratPeriods[p]; });
+    if (!present.length) {
+      var empty = document.createElement("div");
+      empty.className = "muted-note";
+      empty.textContent = "No sub-periods available for this pool/window.";
+      body.appendChild(empty);
+      return;
+    }
+    present.forEach(function (p) {
+      var block = document.createElement("div");
+      block.className = "sub-block";
+      var h4 = document.createElement("h4");
+      h4.textContent = SUB_PERIOD_TITLES[p] || p;
+      block.appendChild(h4);
+      var table = document.createElement("table");
+      table.className = "dtable";
+      var rows = [
+        { label: "Strategy", m: stratPeriods[p] },
+        { label: pd.meta.bh_label || "Buy & hold", m: (sp.bh || {})[p] },
+        { label: pd.meta.s6040_label || "60/40", m: (sp.s6040 || {})[p] }
+      ];
+      var html = "<thead><tr><th>Series</th><th class='num'>CAGR</th><th class='num'>Sharpe</th><th class='num'>MDD</th></tr></thead><tbody>";
+      rows.forEach(function (r) {
+        if (!r.m) { html += "<tr><td>" + r.label + "</td><td class='num em-dash'>—</td><td class='num em-dash'>—</td><td class='num em-dash'>—</td></tr>"; return; }
+        html += "<tr><td>" + r.label + "</td><td class='num'>" + fmt.pct(r.m.cagr, 2) + "</td><td class='num'>" + fmt.num(r.m.sharpe, 2) + "</td><td class='num'>" + fmt.pct(r.m.mdd, 2) + "</td></tr>";
+      });
+      html += "</tbody>";
+      table.innerHTML = html;
+      var wrap = document.createElement("div");
+      wrap.className = "table-scroll";
+      wrap.appendChild(table);
+      block.appendChild(wrap);
+      body.appendChild(block);
+    });
+  }
+
+  // =======================================================================
+  // Render: tax card
+  // =======================================================================
+  function renderTax() {
+    var pd = poolData();
+    var cfg = pd.config;
+    document.getElementById("tax-title").textContent =
+      "Tax — PFU " + fmt.pctPlain(cfg.pfu_rate, 1) + ", AVCO cost basis, " + cfg.loss_carryforward_years + "y loss carryforward";
+
+    var table = document.getElementById("tax-table");
+    var rows = pd.tax_history || [];
+    var html = "<thead><tr><th>Year</th><th class='num'>Net realized</th><th class='num'>Carryforward applied</th><th class='num'>Tax due</th><th class='num'>Carryforward outstanding</th></tr></thead><tbody>";
+    if (!rows.length) {
+      html += "<tr><td colspan='5' class='em-dash'>No tax history</td></tr>";
+    } else {
+      rows.forEach(function (r) {
+        html += "<tr><td>" + r.year + "</td><td class='num'>" + fmt.usd(r.net_realized) + "</td><td class='num'>" + fmt.usd(r.applied_carryforward) + "</td><td class='num'>" + fmt.usd(r.tax_due) + "</td><td class='num'>" + fmt.usd(r.carryforward_outstanding) + "</td></tr>";
+      });
+    }
+    html += "</tbody>";
+    table.innerHTML = html;
+
+    renderBarChart({
+      svgId: "tax-svg",
+      height: 160,
+      categories: rows.map(function (r) { return String(r.year); }),
+      yFormatter: function (v) { return "$" + fmt.num(v, 0); },
+      series: [{ key: "tax_due", label: "Tax due", color: cssVar("--c-strategy"), values: rows.map(function (r) { return r.tax_due; }) }]
+    });
+  }
+
+  // =======================================================================
+  // Render: trades card
+  // =======================================================================
+  function renderTradesFilters() {
+    var pd = poolData();
+    var symSel = document.getElementById("trade-symbol-filter");
+    var symbols = Array.from(new Set(pd.trades.map(function (t) { return t.symbol; }))).sort();
+    symSel.innerHTML = "<option value=''>All</option>" + symbols.map(function (s) { return "<option value='" + s + "'>" + s + "</option>"; }).join("");
+    symSel.value = state.tradeSymbol;
+    symSel.onchange = function () { state.tradeSymbol = this.value; renderTradesTable(); };
+    document.getElementById("trade-side-filter").value = state.tradeSide;
+    document.getElementById("trade-side-filter").onchange = function () { state.tradeSide = this.value; renderTradesTable(); };
+  }
+
+  function renderTradesTable() {
+    var pd = poolData();
+    var all = pd.trades || [];
+    var filtered = all.filter(function (t) {
+      if (state.tradeSymbol && t.symbol !== state.tradeSymbol) return false;
+      if (state.tradeSide && t.side !== state.tradeSide) return false;
+      return true;
+    });
+    var buys = filtered.filter(function (t) { return t.side === "buy"; }).length;
+    var sells = filtered.filter(function (t) { return t.side === "sell"; }).length;
+    document.getElementById("trades-summary").textContent =
+      filtered.length + " trades (" + buys + " buy / " + sells + " sell)";
+
+    var shown = state.tradesShowAll ? filtered : filtered.slice(0, 25);
+    var table = document.getElementById("trades-table");
+    var html = "<thead><tr><th>Date</th><th>Symbol</th><th>Side</th><th class='num'>Units</th><th class='num'>Price</th><th class='num'>Notional</th><th class='num'>TC</th><th class='num'>Realized gain</th></tr></thead><tbody>";
+    if (!shown.length) {
+      html += "<tr><td colspan='8' class='em-dash'>No trades match this filter</td></tr>";
+    } else {
+      shown.forEach(function (t) {
+        var gainClass = (t.side === "sell" && t.realized_gain > 0) ? "pos" : "";
+        html += "<tr><td>" + t.date + "</td><td>" + t.symbol + "</td><td>" + t.side + "</td><td class='num'>" + fmt.num(t.units, 4) + "</td><td class='num'>" + fmt.num(t.price, 2) + "</td><td class='num'>" + fmt.usd(t.notional) + "</td><td class='num'>" + fmt.usd(t.tc) + "</td><td class='num " + gainClass + "'>" + fmt.usd(t.realized_gain) + "</td></tr>";
+      });
+    }
+    html += "</tbody>";
+    table.innerHTML = html;
+
+    var toggle = document.getElementById("trades-toggle");
+    if (filtered.length > 25) {
+      toggle.style.display = "inline-block";
+      toggle.textContent = state.tradesShowAll ? "Show first 25" : "Show all " + filtered.length;
+      toggle.onclick = function () { state.tradesShowAll = !state.tradesShowAll; renderTradesTable(); };
+    } else {
+      toggle.style.display = "none";
+    }
+  }
+
+  // =======================================================================
+  // Render: footer
+  // =======================================================================
+  function renderFooter() {
+    var pd = poolData();
+    document.getElementById("config-json").textContent = JSON.stringify(pd.config, null, 2);
+  }
+
+  // =======================================================================
+  // Orchestration
+  // =======================================================================
+  // Defensive wrapper: one card's render error must never blank the rest of
+  // the dashboard. Logs to console so bugs are still visible during dev.
+  function safe(label, fn) {
+    try { fn(); } catch (e) { console.error("[dashboard] " + label + " failed:", e); }
+  }
+
+  function renderScoped() {
+    // Re-render only the range-scoped parts: filters (active state), tiles,
+    // equity/drawdown/exposure/ribbon.
+    safe("renderFilters", renderFilters);
+    safe("renderTiles", renderTiles);
+    safe("renderEquityChart", renderEquityChart);
+    safe("renderDrawdownChart", renderDrawdownChart);
+    safe("renderExposureChart", renderExposureChart);
+    safe("renderRibbon", renderRibbon);
+  }
+
+  function renderAll() {
+    safe("renderHeader", renderHeader);
+    safe("renderBanner", renderBanner);
+    safe("tradesSubtitle", function () {
+      document.getElementById("trades-subtitle").textContent = "full period · " + poolData().config.start_date + " → " + poolData().config.end_date;
+    });
+    renderScoped();
+    safe("renderYearly", renderYearly);
+    safe("renderMetricsTable", renderMetricsTable);
+    safe("renderSubPeriods", renderSubPeriods);
+    safe("renderTax", renderTax);
+    state.tradeSymbol = "";
+    state.tradeSide = "";
+    state.tradesShowAll = false;
+    safe("renderTradesFilters", renderTradesFilters);
+    safe("renderTradesTable", renderTradesTable);
+    safe("renderFooter", renderFooter);
+  }
+
+  renderAll();
+})();
+</script>
+</body>
+</html>
